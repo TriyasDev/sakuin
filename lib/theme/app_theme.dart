@@ -8,6 +8,12 @@ import 'package:material_ui/material_ui.dart';
 /// Kurva standar bergaya Apple (iOS fluid deceleration).
 const kurvaApple = Cubic(0.22, 1.0, 0.36, 1.0);
 
+/// Durasi & kurva BERSAMA untuk saklar Sign In/Create Account, teks lift,
+/// dan transisi lingkaran ganti tema, supaya semuanya terasa satu irama.
+/// Ubah di sini saja kalau ingin lebih cepat/lambat.
+const durasiTransisi = Duration(milliseconds: 820);
+const kurvaTransisi = Curves.easeInOutCubic;
+
 /// Simulasi pegas khas iOS untuk gerakan yang organik tanpa memantul berlebihan.
 final pegasApple = SpringDescription.withDampingRatio(
   mass: 1.0,
@@ -189,7 +195,7 @@ class PengungkapTema extends StatefulWidget {
 
 class PengungkapTemaState extends State<PengungkapTema>
     with SingleTickerProviderStateMixin {
-  static const _durasi = Duration(milliseconds: 580);
+  static const _durasi = durasiTransisi;
 
   final GlobalKey _batasKey = GlobalKey();
   late final AnimationController _ctrl;
@@ -203,11 +209,7 @@ class PengungkapTemaState extends State<PengungkapTema>
   void initState() {
     super.initState();
     _ctrl = AnimationController(vsync: this, duration: _durasi);
-    // Kurva ini menjaga kecepatan merata hingga bagian bawah layar tanpa "menyeret".
-    _kurva = CurvedAnimation(
-      parent: _ctrl,
-      curve: const Cubic(0.25, 0.85, 0.35, 1.0),
-    );
+    _kurva = CurvedAnimation(parent: _ctrl, curve: kurvaTransisi);
     _ctrl.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         _bersihkanGambar();
@@ -318,7 +320,6 @@ class _KlipLingkaranMulus extends CustomClipper<Rect> {
 }
 
 /// Tombol ikon polos dengan transisi rotasi + skala presisi ala iOS.
-/// Tombol ikon polos dengan transisi rotasi + skala presisi ala iOS.
 class TombolModeTema extends StatelessWidget {
   const TombolModeTema({super.key});
 
@@ -349,9 +350,9 @@ class TombolModeTema extends StatelessWidget {
       color: cs.onSurfaceVariant,
       onPressed: () => _tekan(context, gelap),
       icon: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 280),
-        switchInCurve: kurvaApple,
-        switchOutCurve: Curves.easeInCubic,
+        duration: durasiTransisi,
+        switchInCurve: kurvaTransisi,
+        switchOutCurve: kurvaTransisi,
         transitionBuilder: (child, anim) => RotationTransition(
           turns: Tween(begin: 0.85, end: 1.0).animate(anim),
           child: FadeTransition(

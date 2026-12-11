@@ -48,7 +48,7 @@ class _SakuKeuanganAppState extends State<SakuKeuanganApp>
       builder: (context, _) {
         final tema = temaAktif.value;
         return MaterialApp(
-          title: 'Saku Keuangan',
+          title: 'Sakuin',
           debugShowCheckedModeBanner: false,
           theme: buatTema(Brightness.light, tema),
           darkTheme: buatTema(Brightness.dark, tema),

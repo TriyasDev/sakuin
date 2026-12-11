@@ -29,8 +29,7 @@ class _LoginScreenState extends State<LoginScreen>
   late final Animation<double> _muncul;
   late final Animation<Offset> _geserMasuk;
 
-  static const _durasi = Duration(milliseconds: 720);
-  static const _kurvaSinkron = Curves.easeInOutCubic;
+  static const _durasi = durasiTransisi;
 
   @override
   void initState() {
@@ -203,17 +202,24 @@ class _LoginScreenState extends State<LoginScreen>
                                         MainAxisAlignment.spaceBetween,
                                     children: [
                                       _label('Kata sandi', cs, bawah: 0),
-                                      AnimatedOpacity(
-                                        opacity: _daftar ? 0 : 1,
-                                        duration: _durasi,
-                                        curve: _kurvaSinkron,
-                                        child: IgnorePointer(
-                                          ignoring: _daftar,
-                                          child: TextButton(
-                                            onPressed: () =>
-                                                _segera('Reset kata sandi'),
-                                            child: const Text('Lupa sandi?'),
-                                          ),
+                                      // Ikut efek lift bersama judul:
+                                      // turun keluar saat ke Create Account,
+                                      // naik masuk lagi saat kembali ke Sign In.
+                                      _TeksLift(
+                                        nilai: _daftar,
+                                        alignment: Alignment.centerRight,
+                                        builder: (daftar) => SizedBox(
+                                          height: 28,
+                                          child: daftar
+                                              ? const SizedBox.shrink()
+                                              : TextButton(
+                                                  onPressed: () => _segera(
+                                                    'Reset kata sandi',
+                                                  ),
+                                                  child: const Text(
+                                                    'Lupa sandi?',
+                                                  ),
+                                                ),
                                         ),
                                       ),
                                     ],
@@ -268,14 +274,11 @@ class _LoginScreenState extends State<LoginScreen>
                                     onPressed: _sibuk ? null : _kirim,
                                     child: _isiTombol(
                                       'email',
-                                      _TeksFlipY(
-                                        kunci: ValueKey(_daftar),
-                                        durasi: _durasi,
+                                      _TeksLift(
+                                        nilai: _daftar,
                                         alignment: Alignment.center,
-                                        child: Text(
-                                          _daftar
-                                              ? 'Create Account'
-                                              : 'Sign In',
+                                        builder: (daftar) => Text(
+                                          daftar ? 'Create Account' : 'Sign In',
                                         ),
                                       ),
                                       cs.onPrimary,
@@ -408,13 +411,13 @@ class _HeaderAtas extends StatelessWidget {
               ),
               child: Icon(
                 Icons.account_balance_wallet_rounded,
-                size: 20,
+                size: 26,
                 color: cs.primary,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Text(
-              'Saku Keuangan',
+              'Sakuin',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -443,122 +446,126 @@ class _JudulHalaman extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _TeksFlipY(
-          kunci: ValueKey('judul_$daftar'),
-          durasi: durasi,
-          child: Text(
-            daftar ? 'Buat akun baru' : 'Selamat datang',
-            style: TextStyle(
-              fontSize: 28,
-              height: 1.15,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.7,
-              color: cs.onSurface,
+    // Judul + deskripsi satu paket, jadi naik/turunnya selalu bersamaan.
+    return AnimatedSize(
+      duration: durasi,
+      curve: kurvaTransisi,
+      alignment: Alignment.topLeft,
+      child: _TeksLift(
+        nilai: daftar,
+        durasi: durasi,
+        builder: (daftar) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              daftar ? 'Buat akun baru' : 'Selamat datang',
+              style: TextStyle(
+                fontSize: 28,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.7,
+                color: cs.onSurface,
+              ),
             ),
-          ),
+            const SizedBox(height: 6),
+            Text(
+              daftar
+                  ? 'Mulai permudah pencatatan keuanganmu hari ini.'
+                  : 'Masukkan email untuk melanjutkan ke akunmu.',
+              style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
-        _TeksFlipY(
-          kunci: ValueKey('subjudul_$daftar'),
-          // Sedikit jeda 60ms agar deskripsi berbalik berurutan setelah judul
-          durasi: durasi + const Duration(milliseconds: 60),
-          child: Text(
-            daftar
-                ? 'Mulai permudah pencatatan keuanganmu hari ini.'
-                : 'Masukkan email untuk melanjutkan ke akunmu.',
-            style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-/// Efek animasi 3D Flip pada sumbu Y (seperti `animate-flip-y` di Tailwind CSS).
-/// Efek animasi 3D Flip-Y ringan (GPU-friendly) dengan sudut halus.
-class _TeksFlipY extends StatelessWidget {
-  final Key kunci;
-  final Widget child;
-  final Duration durasi;
+/// Animasi "lift": isi lama dan isi baru bergeser BERSAMAAN di dalam area
+/// yang terpotong, jadi keduanya sama-sama terlihat saat berganti.
+/// - Ke Create Account (nilai = true): semuanya bergerak TURUN
+///   (isi baru masuk dari atas, isi lama keluar ke bawah).
+/// - Kembali ke Sign In (nilai = false): semuanya bergerak NAIK.
+/// Jika saklar ditekan lagi di tengah animasi, gerakan berbalik
+/// dari posisi saat itu tanpa melompat.
+class _TeksLift extends StatefulWidget {
+  final bool nilai;
+  final Widget Function(bool nilai) builder;
   final Alignment alignment;
+  final Duration durasi;
 
-  const _TeksFlipY({
-    required this.kunci,
-    required this.child,
-    this.durasi = const Duration(milliseconds: 720),
-    this.alignment = Alignment.centerLeft,
+  const _TeksLift({
+    required this.nilai,
+    required this.builder,
+    this.alignment = Alignment.topLeft,
+    this.durasi = durasiTransisi,
   });
 
   @override
+  State<_TeksLift> createState() => _TeksLiftState();
+}
+
+class _TeksLiftState extends State<_TeksLift>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: widget.durasi,
+    value: 1, // diam di posisi akhir saat pertama tampil
+  );
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _c,
+    curve: kurvaTransisi,
+  );
+
+  late bool _sekarang = widget.nilai;
+  bool? _sebelum;
+
+  @override
+  void didUpdateWidget(covariant _TeksLift lama) {
+    super.didUpdateWidget(lama);
+    _c.duration = widget.durasi;
+    if (widget.nilai == _sekarang) return;
+    _sebelum = _sekarang;
+    _sekarang = widget.nilai;
+    // Kurva simetris, jadi mulai dari (1 - posisi) = lanjut dari titik yang sama.
+    _c.forward(from: 1 - _c.value);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    const kurva = Curves.easeInOutCubic;
-    // Sudut maksimal ~36 derajat (0.62 rad) agar putaran terasa organik & tidak patah
-    const sudutMaks = 0.62;
-
     return RepaintBoundary(
-      child: AnimatedSwitcher(
-        duration: durasi,
-        reverseDuration: durasi,
-        layoutBuilder: (currentChild, previousChildren) => Stack(
-          alignment: alignment,
-          children: [
-            ...previousChildren,
-            if (currentChild != null) currentChild,
-          ],
+      child: ClipRect(
+        child: AnimatedBuilder(
+          animation: _t,
+          builder: (context, _) {
+            final t = _t.value;
+            final arah = _sekarang ? 1.0 : -1.0; // 1 = turun, -1 = naik
+            final bergerak = _c.value < 1 && _sebelum != null;
+
+            return Stack(
+              alignment: widget.alignment,
+              children: [
+                if (bergerak)
+                  IgnorePointer(
+                    child: FractionalTranslation(
+                      translation: Offset(0, arah * t),
+                      child: widget.builder(_sebelum!),
+                    ),
+                  ),
+                FractionalTranslation(
+                  translation: Offset(0, bergerak ? -arah * (1 - t) : 0),
+                  child: widget.builder(_sekarang),
+                ),
+              ],
+            );
+          },
         ),
-        transitionBuilder: (widget, animation) {
-          final adalahMasuk = widget.key == kunci;
-
-          return AnimatedBuilder(
-            animation: animation,
-            builder: (context, child) {
-              if (adalahMasuk) {
-                if (animation.value < 0.42) {
-                  return const SizedBox.shrink();
-                }
-                final t = kurva.transform(
-                  ((animation.value - 0.42) / 0.58).clamp(0.0, 1.0),
-                );
-                final sudut = (1.0 - t) * sudutMaks;
-
-                return Opacity(
-                  opacity: t,
-                  child: Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.001)
-                      ..rotateY(sudut),
-                    child: child,
-                  ),
-                );
-              } else {
-                if (animation.value < 0.58) {
-                  return const SizedBox.shrink();
-                }
-                final t = kurva.transform(
-                  ((1.0 - animation.value) / 0.42).clamp(0.0, 1.0),
-                );
-                final sudut = -t * sudutMaks;
-
-                return Opacity(
-                  opacity: 1.0 - t,
-                  child: Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.001)
-                      ..rotateY(sudut),
-                    child: child,
-                  ),
-                );
-              }
-            },
-            child: widget,
-          );
-        },
-        child: KeyedSubtree(key: kunci, child: child),
       ),
     );
   }
@@ -579,7 +586,7 @@ class _SaklarMode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    const kurva = Curves.easeInOutCubic;
+    const kurva = kurvaTransisi;
 
     Widget pilihan(String teks, bool nilai) {
       final aktif = daftar == nilai;
