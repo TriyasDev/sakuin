@@ -3,135 +3,150 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-class ItemNav {
-  final IconData ikon;
+/// Data satu tab di [NavBottom].
+class NavBottomItem {
+  final IconData icon; // tidak aktif (outlined)
+  final IconData activeIcon; // aktif (filled)
   final String label;
-  const ItemNav(this.ikon, this.label);
+
+  const NavBottomItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+  });
 }
 
-/// Navigasi bawah melayang: gaya sama dengan kolom input & saklar
-/// (latar Cool Mist, sudut 12, tanpa garis). Lebar tiap tombol mengikuti
-/// teksnya, dan pil aktif bergeser dengan durasi & kurva yang sama
-/// seperti saklar Sign In / Create Account.
-class NavBawah extends StatelessWidget {
-  final List<ItemNav> item;
-  final int indeks;
-  final ValueChanged<int> onPilih;
+/// Bottom navigation melayang berbentuk kapsul:
+/// [tab 0] [tab 1] [ + ] [tab 2] [tab 3]
+///
+/// - Semua warna dari `colorScheme`, tanpa hardcode.
+/// - Pil aktif bergeser dengan `durasiTransisi` & `kurvaTransisi`.
+/// - Tombol + tidak mengganti tab, hanya memanggil [onAddPressed].
+/// - Pasang di `Scaffold.bottomNavigationBar` dengan `extendBody: true`.
+class NavBottom extends StatelessWidget {
+  final List<NavBottomItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onTabSelected;
+  final VoidCallback onAddPressed;
+  final String addTooltip;
 
-  const NavBawah({
+  const NavBottom({
     super.key,
-    required this.item,
-    required this.indeks,
-    required this.onPilih,
-  });
+    required this.items,
+    required this.currentIndex,
+    required this.onTabSelected,
+    required this.onAddPressed,
+    this.addTooltip = 'Tambah catatan',
+  }) : assert(items.length == 4, 'NavBottom butuh tepat 4 tab');
 
-  static const _tinggi = 52.0;
-  static const _tepi = 4.0;
-  static const _padH = 12.0;
-  static const _ukuranIkon = 18.0;
-  static const _jarak = 6.0;
-  // Ketebalan sama untuk aktif & tidak aktif, supaya lebar tidak berubah.
-  static const _gayaTeks = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    height: 1.0,
-  );
+  static const _height = 68.0;
+  static const _inset = 6.0;
+  static const _slotCount = 5; // 4 tab + tombol tengah
+  static const _centerSlot = 2;
 
-  double _lebarItem(String label, TextScaler skala) {
-    final tp = TextPainter(
-      text: TextSpan(text: label, style: _gayaTeks),
-      textDirection: TextDirection.ltr,
-      textScaler: skala,
-      maxLines: 1,
-    )..layout();
-    final lebar = _padH * 2 + _ukuranIkon + _jarak + tp.width;
-    tp.dispose();
-    return lebar.ceilToDouble();
-  }
+  // Tab 0,1 -> slot 0,1 | tab 2,3 -> slot 3,4
+  static int _slotOf(int tab) => tab < _centerSlot ? tab : tab + 1;
+  static int _tabOf(int slot) => slot < _centerSlot ? slot : slot - 1;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final skala = MediaQuery.textScalerOf(context);
 
-    // Hitung lebar & posisi tiap tombol dari panjang teksnya.
-    final lebar = [for (final it in item) _lebarItem(it.label, skala)];
-    final kiri = <double>[];
-    var x = 0.0;
-    for (final l in lebar) {
-      kiri.add(x);
-      x += l;
-    }
-
-    final nav = Container(
-      height: _tinggi,
-      padding: const EdgeInsets.all(_tepi),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: SizedBox(
-        width: x,
-        child: Stack(
-          children: [
-            AnimatedPositioned(
-              duration: durasiTransisi,
-              curve: kurvaTransisi,
-              left: kiri[indeks],
-              width: lebar[indeks],
-              top: 0,
-              bottom: 0,
-              child: DecoratedBox(
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            // Tetap proporsional di tablet / landscape.
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: RepaintBoundary(
+              child: Container(
+                height: _height,
+                padding: const EdgeInsets.all(_inset),
                 decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(9),
-                  boxShadow: const [
+                  color: cs.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x12000000),
-                      blurRadius: 4,
-                      offset: Offset(0, 1),
+                      color: cs.shadow.withValues(alpha: 0.08),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final slotWidth = box.maxWidth / _slotCount;
+                    return Stack(
+                      children: [
+                        AnimatedPositioned(
+                          duration: durasiTransisi,
+                          curve: kurvaTransisi,
+                          left: _slotOf(currentIndex) * slotWidth,
+                          width: slotWidth,
+                          top: 0,
+                          bottom: 0,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: cs.surface,
+                              // 32 - inset 6 = 26, sudut sejajar dengan kapsul luar
+                              borderRadius: BorderRadius.circular(26),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: cs.shadow.withValues(alpha: 0.07),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (var slot = 0; slot < _slotCount; slot++)
+                              Expanded(
+                                child: slot == _centerSlot
+                                    ? _AddButton(
+                                        tooltip: addTooltip,
+                                        onPressed: onAddPressed,
+                                      )
+                                    : _TabButton(
+                                        item: items[_tabOf(slot)],
+                                        active: _tabOf(slot) == currentIndex,
+                                        onTap: () {
+                                          final tab = _tabOf(slot);
+                                          if (tab == currentIndex) return;
+                                          HapticFeedback.selectionClick();
+                                          onTabSelected(tab);
+                                        },
+                                      ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
-            Row(
-              children: [
-                for (var i = 0; i < item.length; i++)
-                  SizedBox(
-                    width: lebar[i],
-                    child: _TombolNav(
-                      item: item[i],
-                      aktif: i == indeks,
-                      onTap: () {
-                        if (i == indeks) return;
-                        HapticFeedback.selectionClick();
-                        onPilih(i);
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
-    );
-
-    // Di layar sempit, navigasi mengecil sedikit alih-alih terpotong.
-    return RepaintBoundary(
-      child: FittedBox(fit: BoxFit.scaleDown, child: nav),
     );
   }
 }
 
-class _TombolNav extends StatelessWidget {
-  final ItemNav item;
-  final bool aktif;
+class _TabButton extends StatelessWidget {
+  final NavBottomItem item;
+  final bool active;
   final VoidCallback onTap;
 
-  const _TombolNav({
+  const _TabButton({
     required this.item,
-    required this.aktif,
+    required this.active,
     required this.onTap,
   });
 
@@ -141,28 +156,105 @@ class _TombolNav extends StatelessWidget {
 
     return Semantics(
       button: true,
-      selected: aktif,
+      selected: active,
       label: item.label,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: aktif ? cs.primary : cs.onSurfaceVariant),
+          tween: ColorTween(end: active ? cs.primary : cs.onSurfaceVariant),
           duration: durasiTransisi,
           curve: kurvaTransisi,
-          builder: (context, warna, _) => Row(
+          builder: (context, color, _) => Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(item.ikon, size: NavBawah._ukuranIkon, color: warna),
-              const SizedBox(width: NavBawah._jarak),
-              Text(
-                item.label,
-                maxLines: 1,
-                softWrap: false,
-                style: NavBawah._gayaTeks.copyWith(color: warna),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                transitionBuilder: (child, anim) => ScaleTransition(
+                  scale: Tween(begin: 0.85, end: 1.0).animate(anim),
+                  child: FadeTransition(opacity: anim, child: child),
+                ),
+                child: Icon(
+                  active ? item.activeIcon : item.icon,
+                  key: ValueKey(active),
+                  size: 24,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol + squircle yang menonjol, mengecil sedikit saat ditekan.
+class _AddButton extends StatefulWidget {
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _AddButton({required this.tooltip, required this.onPressed});
+
+  @override
+  State<_AddButton> createState() => _AddButtonState();
+}
+
+class _AddButtonState extends State<_AddButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return Center(
+      child: Tooltip(
+        message: widget.tooltip,
+        child: Semantics(
+          button: true,
+          label: widget.tooltip,
+          excludeSemantics: true,
+          child: GestureDetector(
+            onTapDown: (_) => _setPressed(true),
+            onTapUp: (_) => _setPressed(false),
+            onTapCancel: () => _setPressed(false),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              widget.onPressed();
+            },
+            child: AnimatedScale(
+              scale: _pressed ? 0.9 : 1.0,
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: cs.primary,
+                  borderRadius: BorderRadius.circular(18), // squircle
+                ),
+                child: Icon(Icons.add_rounded, size: 28, color: cs.onPrimary),
+              ),
+            ),
           ),
         ),
       ),
