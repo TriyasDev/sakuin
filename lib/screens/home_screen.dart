@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/transaksi_model.dart';
 import '../theme/app_theme.dart';
+import '../widgets/home_tab.dart';
 import '../widgets/nav_bottom.dart';
 import 'login_screen.dart';
 
@@ -38,9 +40,48 @@ class _HomeScreenState extends State<HomeScreen>
     ),
   ];
 
+  // Dummy data rapi — tinggal ganti dengan State Management / Repository nanti
+  static const _dummyRingkasan = RingkasanKeuangan(
+    periodeLabel: 'Des 2026',
+    totalSaldo: 4250000,
+    totalPemasukan: 6800000,
+    totalPengeluaran: 2550000,
+    batasAnggaran: 4000000,
+    anggaranTerpakai: 2550000,
+  );
+
+  static final _dummyTransaksi = <TransaksiItem>[
+    TransaksiItem(
+      id: 'tx-1',
+      judul: 'Makan Siang',
+      kategori: 'Makanan',
+      ikon: Icons.ramen_dining_outlined,
+      nominal: 35000,
+      jenis: JenisTransaksi.pengeluaran,
+      waktu: DateTime(2026, 12, 11, 14, 8),
+    ),
+    TransaksiItem(
+      id: 'tx-2',
+      judul: 'Bensin Motor',
+      kategori: 'Transport',
+      ikon: Icons.directions_car_outlined,
+      nominal: 25000,
+      jenis: JenisTransaksi.pengeluaran,
+      waktu: DateTime(2026, 12, 11, 9, 15),
+    ),
+    TransaksiItem(
+      id: 'tx-3',
+      judul: 'Belanja Bulanan',
+      kategori: 'Belanja',
+      ikon: Icons.shopping_bag_outlined,
+      nominal: 420000,
+      jenis: JenisTransaksi.pengeluaran,
+      waktu: DateTime(2026, 11, 28, 16, 45),
+    ),
+  ];
+
   int _index = 0;
 
-  // Fade halus saat ganti tab, tanpa mereset state IndexedStack.
   late final AnimationController _fade = AnimationController(
     vsync: this,
     duration: durasiTransisi,
@@ -50,6 +91,13 @@ class _HomeScreenState extends State<HomeScreen>
     parent: _fade,
     curve: kurvaTransisi,
   );
+
+  String get _namaDariEmail {
+    final bagian = widget.email.split('@').first.trim();
+    if (bagian.isEmpty) return 'Budi';
+    final kataPertama = bagian.split(RegExp(r'[._-]')).first;
+    return kataPertama[0].toUpperCase() + kataPertama.substring(1);
+  }
 
   @override
   void dispose() {
@@ -86,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        extendBody: true, // isi halaman tetap terlihat di belakang nav melayang
+        extendBody: true,
         body: SafeArea(
           bottom: false,
           child: FadeTransition(
@@ -94,7 +142,12 @@ class _HomeScreenState extends State<HomeScreen>
             child: IndexedStack(
               index: _index,
               children: [
-                _PlaceholderPage(title: _tabs[0].label),
+                BerandaTab(
+                  namaPengguna: _namaDariEmail,
+                  ringkasan: _dummyRingkasan,
+                  daftarTransaksi: _dummyTransaksi,
+                  onSeeAllPressed: () => _selectTab(1),
+                ),
                 _PlaceholderPage(title: _tabs[1].label),
                 _PlaceholderPage(title: _tabs[2].label),
                 _PlaceholderPage(
@@ -121,7 +174,6 @@ class _HomeScreenState extends State<HomeScreen>
   }
 }
 
-/// Isi sementara tiap tab. Nanti diganti halaman aslinya.
 class _PlaceholderPage extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -132,7 +184,6 @@ class _PlaceholderPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // Karena extendBody: true, padding bawah ini sudah termasuk tinggi nav.
     final bottom = MediaQuery.paddingOf(context).bottom + 16;
 
     return ListView(
@@ -162,7 +213,6 @@ class _PlaceholderPage extends StatelessWidget {
   }
 }
 
-/// Placeholder bottom sheet tambah transaksi. Form dibahas terpisah.
 class _AddTransactionSheet extends StatelessWidget {
   const _AddTransactionSheet();
 
