@@ -29,8 +29,8 @@ class _LoginScreenState extends State<LoginScreen>
   late final Animation<double> _muncul;
   late final Animation<Offset> _geserMasuk;
 
-  static const _durasi = Duration(milliseconds: 500);
-  static const _kurvaSinkron = Cubic(0.25, 0.85, 0.35, 1.0);
+  static const _durasi = Duration(milliseconds: 720);
+  static const _kurvaSinkron = Curves.easeInOutCubic;
 
   @override
   void initState() {
@@ -47,9 +47,14 @@ class _LoginScreenState extends State<LoginScreen>
     _anim.forward();
   }
 
+  int _gagalLogin = 0;
+  DateTime? _terkunciHingga;
+
   @override
   void dispose() {
     _anim.dispose();
+    _emailC.clear();
+    _passC.clear();
     _emailC.dispose();
     _passC.dispose();
     super.dispose();
@@ -73,7 +78,23 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   void _kirim() {
-    if (!_formKey.currentState!.validate()) return;
+    if (_terkunciHingga != null && DateTime.now().isBefore(_terkunciHingga!)) {
+      final sisa = _terkunciHingga!.difference(DateTime.now()).inSeconds + 1;
+      _segera('Terlalu banyak percobaan. Coba lagi dalam $sisa detik.');
+      return;
+    }
+
+    if (!_formKey.currentState!.validate()) {
+      _gagalLogin++;
+      if (_gagalLogin >= 5) {
+        _terkunciHingga = DateTime.now().add(const Duration(seconds: 30));
+        _gagalLogin = 0;
+        _segera('Percobaan dibatasi sementara selama 30 detik.');
+      }
+      return;
+    }
+
+    _gagalLogin = 0;
     _jalankan('email', _emailC.text.trim());
   }
 
@@ -103,9 +124,6 @@ class _LoginScreenState extends State<LoginScreen>
               final padHorizontal = constraints.maxWidth < 360 ? 20.0 : 24.0;
 
               return SingleChildScrollView(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
                 padding: EdgeInsets.symmetric(
                   horizontal: padHorizontal,
                   vertical: 16,
@@ -151,8 +169,16 @@ class _LoginScreenState extends State<LoginScreen>
                                   TextFormField(
                                     controller: _emailC,
                                     keyboardType: TextInputType.emailAddress,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
                                     textInputAction: TextInputAction.next,
                                     autofillHints: const [AutofillHints.email],
+                                    inputFormatters: [
+                                      LengthLimitingTextInputFormatter(254),
+                                      FilteringTextInputFormatter.deny(
+                                        RegExp(r'\s'),
+                                      ),
+                                    ],
                                     decoration: const InputDecoration(
                                       hintText: 'nama@email.com',
                                     ),
@@ -196,11 +222,16 @@ class _LoginScreenState extends State<LoginScreen>
                                   TextFormField(
                                     controller: _passC,
                                     obscureText: _sembunyi,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
                                     textInputAction: TextInputAction.done,
                                     autofillHints: [
                                       _daftar
                                           ? AutofillHints.newPassword
                                           : AutofillHints.password,
+                                    ],
+                                    inputFormatters: [
+                                      LengthLimitingTextInputFormatter(64),
                                     ],
                                     onFieldSubmitted: (_) => _kirim(),
                                     decoration: InputDecoration(
@@ -237,10 +268,9 @@ class _LoginScreenState extends State<LoginScreen>
                                     onPressed: _sibuk ? null : _kirim,
                                     child: _isiTombol(
                                       'email',
-                                      _TeksGeserBawah(
+                                      _TeksFlipY(
                                         kunci: ValueKey(_daftar),
                                         durasi: _durasi,
-                                        kurva: _kurvaSinkron,
                                         alignment: Alignment.center,
                                         child: Text(
                                           _daftar
@@ -413,14 +443,12 @@ class _JudulHalaman extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kurva = Cubic(0.25, 0.85, 0.35, 1.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _TeksGeserBawah(
+        _TeksFlipY(
           kunci: ValueKey('judul_$daftar'),
           durasi: durasi,
-          kurva: kurva,
           child: Text(
             daftar ? 'Buat akun baru' : 'Selamat datang',
             style: TextStyle(
@@ -433,14 +461,14 @@ class _JudulHalaman extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        _TeksGeserBawah(
+        _TeksFlipY(
           kunci: ValueKey('subjudul_$daftar'),
-          durasi: durasi,
-          kurva: kurva,
+          // Sedikit jeda 60ms agar deskripsi berbalik berurutan setelah judul
+          durasi: durasi + const Duration(milliseconds: 60),
           child: Text(
             daftar
-                ? 'Mulai permudah pencatatan keuanganmu dari sini.'
-                : 'Masukkan email untuk melanjutkan perjalanan keuangan mu.',
+                ? 'Mulai permudah pencatatan keuanganmu hari ini.'
+                : 'Masukkan email untuk melanjutkan ke akunmu.',
             style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
           ),
         ),
@@ -449,25 +477,28 @@ class _JudulHalaman extends StatelessWidget {
   }
 }
 
-/// Transisi teks bergeser ke bawah yang selaras dengan ritme gelombang tema.
-class _TeksGeserBawah extends StatelessWidget {
+/// Efek animasi 3D Flip pada sumbu Y (seperti `animate-flip-y` di Tailwind CSS).
+/// Efek animasi 3D Flip-Y ringan (GPU-friendly) dengan sudut halus.
+class _TeksFlipY extends StatelessWidget {
   final Key kunci;
   final Widget child;
   final Duration durasi;
-  final Curve kurva;
   final Alignment alignment;
 
-  const _TeksGeserBawah({
+  const _TeksFlipY({
     required this.kunci,
     required this.child,
-    this.durasi = const Duration(milliseconds: 580),
-    this.kurva = const Cubic(0.25, 0.85, 0.35, 1.0),
+    this.durasi = const Duration(milliseconds: 720),
     this.alignment = Alignment.centerLeft,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
+    const kurva = Curves.easeInOutCubic;
+    // Sudut maksimal ~36 derajat (0.62 rad) agar putaran terasa organik & tidak patah
+    const sudutMaks = 0.62;
+
+    return RepaintBoundary(
       child: AnimatedSwitcher(
         duration: durasi,
         reverseDuration: durasi,
@@ -481,48 +512,51 @@ class _TeksGeserBawah extends StatelessWidget {
         transitionBuilder: (widget, animation) {
           final adalahMasuk = widget.key == kunci;
 
-          if (adalahMasuk) {
-            final gerakan = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(
-                0.22,
-                1.0,
-                curve: Cubic(0.25, 0.85, 0.35, 1.0),
-              ),
-            );
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: const Interval(0.25, 0.90, curve: Curves.easeOut),
-              ),
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, -0.55),
-                  end: Offset.zero,
-                ).animate(gerakan),
-                child: widget,
-              ),
-            );
-          } else {
-            final gerakanKeluar = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(
-                0.45,
-                1.0,
-                curve: Cubic(0.25, 0.85, 0.35, 1.0),
-              ),
-            );
-            return FadeTransition(
-              opacity: gerakanKeluar,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.55),
-                  end: Offset.zero,
-                ).animate(gerakanKeluar),
-                child: widget,
-              ),
-            );
-          }
+          return AnimatedBuilder(
+            animation: animation,
+            builder: (context, child) {
+              if (adalahMasuk) {
+                if (animation.value < 0.42) {
+                  return const SizedBox.shrink();
+                }
+                final t = kurva.transform(
+                  ((animation.value - 0.42) / 0.58).clamp(0.0, 1.0),
+                );
+                final sudut = (1.0 - t) * sudutMaks;
+
+                return Opacity(
+                  opacity: t,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.001)
+                      ..rotateY(sudut),
+                    child: child,
+                  ),
+                );
+              } else {
+                if (animation.value < 0.58) {
+                  return const SizedBox.shrink();
+                }
+                final t = kurva.transform(
+                  ((1.0 - animation.value) / 0.42).clamp(0.0, 1.0),
+                );
+                final sudut = -t * sudutMaks;
+
+                return Opacity(
+                  opacity: 1.0 - t,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.001)
+                      ..rotateY(sudut),
+                    child: child,
+                  ),
+                );
+              }
+            },
+            child: widget,
+          );
         },
         child: KeyedSubtree(key: kunci, child: child),
       ),
@@ -545,7 +579,7 @@ class _SaklarMode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    const kurva = Cubic(0.25, 0.85, 0.35, 1.0);
+    const kurva = Curves.easeInOutCubic;
 
     Widget pilihan(String teks, bool nilai) {
       final aktif = daftar == nilai;

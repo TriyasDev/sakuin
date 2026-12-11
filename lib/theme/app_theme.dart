@@ -318,6 +318,7 @@ class _KlipLingkaranMulus extends CustomClipper<Rect> {
 }
 
 /// Tombol ikon polos dengan transisi rotasi + skala presisi ala iOS.
+/// Tombol ikon polos dengan transisi rotasi + skala presisi ala iOS.
 class TombolModeTema extends StatelessWidget {
   const TombolModeTema({super.key});
 
@@ -344,11 +345,10 @@ class TombolModeTema extends StatelessWidget {
     final gelap = Theme.of(context).brightness == Brightness.dark;
 
     return IconButton(
-      tooltip: gelap ? 'Mode terang' : 'Mode gelap',
+      tooltip: gelap ? 'Ubah ke mode terang' : 'Ubah ke mode gelap',
       color: cs.onSurfaceVariant,
       onPressed: () => _tekan(context, gelap),
       icon: AnimatedSwitcher(
-        // Durasi 280ms dengan kurva Apple: cepat, bersih, tanpa memantul lambat.
         duration: const Duration(milliseconds: 280),
         switchInCurve: kurvaApple,
         switchOutCurve: Curves.easeInCubic,
@@ -363,7 +363,8 @@ class TombolModeTema extends StatelessWidget {
           ),
         ),
         child: Icon(
-          gelap ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          // Mode gelap -> ikon bulan, Mode terang -> ikon matahari
+          gelap ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
           key: ValueKey(gelap),
         ),
       ),
