@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/transaksi_model.dart';
-import '../theme/app_theme.dart';
 import '../widgets/home_tab.dart';
 import '../widgets/nav_bottom.dart';
-import 'login_screen.dart';
+import '../widgets/add_transaction_sheet.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String email;
@@ -84,13 +84,15 @@ class _HomeScreenState extends State<HomeScreen>
 
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: durasiTransisi,
+    duration: const Duration(milliseconds: 200),
     value: 1,
   );
   late final Animation<double> _opacity = CurvedAnimation(
     parent: _fade,
-    curve: kurvaTransisi,
+    curve: Curves.easeOut,
   );
+
+  final _visited = <int>{0};
 
   String get _namaDariEmail {
     final bagian = widget.email.split('@').first.trim();
@@ -107,24 +109,36 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _selectTab(int i) {
     if (i == _index) return;
-    setState(() => _index = i);
+    setState(() {
+      _index = i;
+      _visited.add(i);
+    });
     _fade.forward(from: 0);
   }
 
   void _openAddSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (_) => const _AddTransactionSheet(),
+    showAddTransactionSheet(
+      context,
+      onScanReceiptPressed: _scanReceipt,
+      onSave: (draft) {
+        final type = draft.type == TransactionType.expense
+            ? 'Pengeluaran'
+            : 'Pemasukan';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '$type Rp ${formatThousands(draft.amount)} • ${draft.category.label} tersimpan',
+            ),
+          ),
+        );
+      },
     );
   }
 
-  void _logout() {
-    Navigator.of(
-      context,
-    ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+  // DEMO sementara: pura-pura hasil scan agar tampilan "terisi" bisa dicoba.
+  // Nanti ganti dengan kamera + pembacaan nota sungguhan.
+  Future<ReceiptScan?> _scanReceipt() async {
+    return const ReceiptScan(amount: 35000);
   }
 
   @override
@@ -148,17 +162,18 @@ class _HomeScreenState extends State<HomeScreen>
                   daftarTransaksi: _dummyTransaksi,
                   onSeeAllPressed: () => _selectTab(1),
                 ),
-                _PlaceholderPage(title: _tabs[1].label),
-                _PlaceholderPage(title: _tabs[2].label),
-                _PlaceholderPage(
-                  title: _tabs[3].label,
-                  subtitle: widget.email,
-                  child: OutlinedButton.icon(
-                    onPressed: _logout,
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: const Text('Keluar'),
-                  ),
-                ),
+                _visited.contains(1)
+                    ? _PlaceholderPage(title: _tabs[1].label)
+                    : const SizedBox.shrink(),
+                _visited.contains(2)
+                    ? _PlaceholderPage(title: _tabs[2].label)
+                    : const SizedBox.shrink(),
+                _visited.contains(3)
+                    ? ProfileScreen(
+                        email: widget.email,
+                        namaPengguna: _namaDariEmail,
+                      )
+                    : const SizedBox.shrink(),
               ],
             ),
           ),
@@ -176,10 +191,8 @@ class _HomeScreenState extends State<HomeScreen>
 
 class _PlaceholderPage extends StatelessWidget {
   final String title;
-  final String? subtitle;
-  final Widget? child;
 
-  const _PlaceholderPage({required this.title, this.subtitle, this.child});
+  const _PlaceholderPage({required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -201,52 +214,10 @@ class _PlaceholderPage extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          subtitle ?? 'Halaman $title akan dibuat di sini.',
+          'Halaman $title akan dibuat di sini.',
           style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
         ),
-        if (child != null) ...[
-          const SizedBox(height: 24),
-          Align(alignment: Alignment.centerLeft, child: child),
-        ],
       ],
-    );
-  }
-}
-
-class _AddTransactionSheet extends StatelessWidget {
-  const _AddTransactionSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Tambah Catatan',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-              color: cs.onSurface,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Form transaksi akan dibuat di sini.',
-            style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
     );
   }
 }

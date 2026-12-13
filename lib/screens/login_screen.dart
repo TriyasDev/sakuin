@@ -149,7 +149,6 @@ class _LoginScreenState extends State<LoginScreen>
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _HeaderAtas(cs: cs),
                                   const SizedBox(height: 28),
                                   _JudulHalaman(
                                     daftar: _daftar,
@@ -385,50 +384,6 @@ class _LoginScreenState extends State<LoginScreen>
               ),
             )
           : isi,
-    );
-  }
-}
-
-/// Baris atas simetris: identitas aplikasi di kiri, tombol bulat tema di kanan.
-class _HeaderAtas extends StatelessWidget {
-  final ColorScheme cs;
-  const _HeaderAtas({required this.cs});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.account_balance_wallet_rounded,
-                size: 26,
-                color: cs.primary,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Sakuin',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
-                color: cs.onSurface,
-              ),
-            ),
-          ],
-        ),
-        const TombolModeTema(),
-      ],
     );
   }
 }

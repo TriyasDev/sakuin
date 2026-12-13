@@ -39,9 +39,9 @@ class NavBottom extends StatelessWidget {
     this.addTooltip = 'Tambah catatan',
   }) : assert(items.length == 4, 'NavBottom butuh tepat 4 tab');
 
-  static const _height = 68.0;
+  static const _height = 62.0;
   static const _inset = 6.0;
-  static const _slotCount = 5; // 4 tab + tombol tengah
+  static const _slotCount = 5;
   static const _centerSlot = 2;
 
   // Tab 0,1 -> slot 0,1 | tab 2,3 -> slot 3,4
@@ -72,7 +72,7 @@ class NavBottom extends StatelessWidget {
                   boxShadow: [
                     BoxShadow(
                       color: cs.shadow.withValues(alpha: 0.08),
-                      blurRadius: 24,
+                      blurRadius: 16,
                       offset: const Offset(0, 8),
                     ),
                   ],
@@ -178,7 +178,7 @@ class _TabButton extends StatelessWidget {
                 child: Icon(
                   active ? item.activeIcon : item.icon,
                   key: ValueKey(active),
-                  size: 24,
+                  size: 22,
                   color: color,
                 ),
               ),
@@ -189,7 +189,7 @@ class _TabButton extends StatelessWidget {
                   item.label,
                   maxLines: 1,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 10.5,
                     height: 1.2,
                     fontWeight: FontWeight.w600,
                     color: color,
@@ -246,13 +246,13 @@ class _AddButtonState extends State<_AddButton> {
               duration: const Duration(milliseconds: 120),
               curve: Curves.easeOut,
               child: Container(
-                width: 52,
-                height: 52,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   color: cs.primary,
-                  borderRadius: BorderRadius.circular(18), // squircle
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(Icons.add_rounded, size: 28, color: cs.onPrimary),
+                child: Icon(Icons.add_rounded, size: 24, color: cs.onPrimary),
               ),
             ),
           ),

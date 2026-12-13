@@ -53,6 +53,9 @@ class _SakuKeuanganAppState extends State<SakuKeuanganApp>
           theme: buatTema(Brightness.light, tema),
           darkTheme: buatTema(Brightness.dark, tema),
           themeMode: pengaturMode.value,
+          locale: const Locale('id'),
+          supportedLocales: const [Locale('id'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           themeAnimationDuration: Duration.zero,
           builder: (context, child) {
             return PengungkapTema(
