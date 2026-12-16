@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
-import 'login_screen.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../features/auth/screens/login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? email;
@@ -105,8 +105,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _HeaderProfil(
-                    tampilkanTombolKembali: !dalamTabShell && Navigator.canPop(context),
-                    onNotificationPressed: widget.onNotificationPressed ??
+                    tampilkanTombolKembali:
+                        !dalamTabShell && Navigator.canPop(context),
+                    onNotificationPressed:
+                        widget.onNotificationPressed ??
                         () => _infoSementara('Notifikasi'),
                   ),
                   const SizedBox(height: 18),
@@ -114,7 +116,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     namaPengguna: _namaTampil,
                     email: _emailTampil,
                     labelBadge: widget.labelBadge,
-                    onEditProfilePressed: widget.onEditProfilePressed ??
+                    onEditProfilePressed:
+                        widget.onEditProfilePressed ??
                         () => _infoSementara('Edit Profil'),
                   ),
                   const SizedBox(height: 16),
@@ -125,21 +128,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ikon: Icons.sell_outlined,
                         judul: 'Kategori Transaksi',
                         subJudul: 'Kelola kategori pemasukan & pengeluaran',
-                        onTap: widget.onCategoriesPressed ??
+                        onTap:
+                            widget.onCategoriesPressed ??
                             () => _infoSementara('Kategori Transaksi'),
                       ),
                       _ItemMenuProfil(
                         ikon: Icons.track_changes_outlined,
                         judul: 'Target Anggaran',
                         subJudul: 'Atur batas pengeluaran bulanan',
-                        onTap: widget.onBudgetTargetPressed ??
+                        onTap:
+                            widget.onBudgetTargetPressed ??
                             () => _infoSementara('Target Anggaran'),
                       ),
                       _ItemMenuProfil(
                         ikon: Icons.description_outlined,
                         judul: 'Impor & Ekspor Data',
                         subJudul: 'Unggah CSV, PDF, TXT atau unduh laporan',
-                        onTap: widget.onImportExportPressed ??
+                        onTap:
+                            widget.onImportExportPressed ??
                             () => _infoSementara('Impor & Ekspor Data'),
                       ),
                     ],
@@ -186,7 +192,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             judul: 'Tentang & Bantuan',
                             subJudul:
                                 'Pusat bantuan dan versi aplikasi ${widget.versiAplikasi}',
-                            onTap: widget.onHelpPressed ??
+                            onTap:
+                                widget.onHelpPressed ??
                                 () => _infoSementara('Tentang & Bantuan'),
                           ),
                         ],
@@ -208,7 +215,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           vertical: 10,
                         ),
                       ),
-                      icon: Icon(Icons.logout_rounded, size: 20, color: cs.error),
+                      icon: Icon(
+                        Icons.logout_rounded,
+                        size: 20,
+                        color: cs.error,
+                      ),
                       label: Text(
                         'Keluar',
                         style: tt.labelLarge?.copyWith(

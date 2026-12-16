@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/transaksi_model.dart';
-import '../theme/app_theme.dart';
+import '../../../shared/models/transaction_model.dart';
+import '../../../core/theme/app_theme.dart';
 
 class BerandaTab extends StatefulWidget {
   final String namaPengguna;

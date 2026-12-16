@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/transaksi_model.dart';
+import '../../../shared/models/transaction_model.dart';
 
 class HistoryFilterSection extends StatelessWidget {
   final DateTime bulanTerpilih;

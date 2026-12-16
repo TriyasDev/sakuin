@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
-import '../screens/login_screen.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../features/auth/screens/login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? email;

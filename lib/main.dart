@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/login_screen.dart';
-import 'theme/app_theme.dart';
+import 'features/auth/screens/login_screen.dart';
+import 'core/theme/app_theme.dart';
 
 void main() => runApp(const SakuKeuanganApp());
 

@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/transaksi_model.dart';
-import '../widgets/home_tab.dart';
-import '../widgets/nav_bottom.dart';
-import '../widgets/add_transaction_sheet.dart';
-import 'profile_screen.dart';
+import '../../../shared/models/transaction_model.dart';
+import '../../../features/home/screens/home_tab.dart';
+import '../../../shared/widgets/nav_bottom.dart';
+import '../../../features/transaction/widgets/add_transaction_sheet.dart';
+import '../../../features/profile/screens/profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String email;

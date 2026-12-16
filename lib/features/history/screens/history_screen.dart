@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/transaksi_model.dart';
+import '../../../shared/models/transaction_model.dart';
+import '../../transaction/widgets/transaction_detail_sheet.dart';
 import '../widgets/history_filter_bar.dart';
 import '../widgets/history_header.dart';
 import '../widgets/history_item_card.dart';
-import '../widgets/transaction_detail_sheet.dart';
 
 class HistoryScreen extends StatefulWidget {
   final List<TransaksiItem>? initialTransactions;

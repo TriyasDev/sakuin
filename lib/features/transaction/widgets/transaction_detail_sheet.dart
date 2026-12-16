@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/transaksi_model.dart';
+import '../../../shared/models/transaction_model.dart';
 
 Future<void> showTransactionDetailSheet(
   BuildContext context, {
