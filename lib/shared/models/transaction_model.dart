@@ -67,19 +67,13 @@ class FinanceSummary {
     required this.budgetUsed,
   });
 
-  int get budgetRemaining =>
-      (budgetLimit - budgetUsed).clamp(0, budgetLimit);
-  double get budgetRatio => budgetLimit <= 0
-      ? 0.0
-      : (budgetUsed / budgetLimit).clamp(0.0, 1.0);
+  int get budgetRemaining => (budgetLimit - budgetUsed).clamp(0, budgetLimit);
+  double get budgetRatio =>
+      budgetLimit <= 0 ? 0.0 : (budgetUsed / budgetLimit).clamp(0.0, 1.0);
   int get usedPercent => (budgetRatio * 100).round();
 }
 
-String formatRupiah(
-  int value, {
-  bool withSign = false,
-  bool positive = true,
-}) {
+String formatRupiah(int value, {bool withSign = false, bool positive = true}) {
   final absValue = value.abs().toString();
   final buffer = StringBuffer();
   for (var i = 0; i < absValue.length; i++) {
@@ -94,11 +88,21 @@ String formatRupiah(
 String formatRupiahCompact(int value) {
   final abs = value.abs();
   if (abs >= 1000000) {
-    final millions = (abs / 1000000).toStringAsFixed(abs % 1000000 == 0 ? 0 : 1);
+    final millions = (abs / 1000000).toStringAsFixed(
+      abs % 1000000 == 0 ? 0 : 1,
+    );
     return 'Rp ${millions.replaceAll('.', ',')} jt';
   }
   if (abs >= 1000) {
     return 'Rp ${(abs / 1000).round()} rb';
   }
   return 'Rp $abs';
+}
+
+String formatRupiahMillions(int value) {
+  final m = (value / 1000000)
+      .toStringAsFixed(2)
+      .replaceAll(RegExp(r'0+$'), '')
+      .replaceAll(RegExp(r'\.$'), '');
+  return 'Rp ${m.replaceAll('.', ',')} jt';
 }

@@ -6,8 +6,8 @@ import '../../../shared/widgets/nav_bottom.dart';
 import '../../history/screens/history_screen.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../transaction/widgets/add_transaction_sheet.dart';
+import '../../statistics/screens/statistics_screen.dart';
 import 'home_tab.dart';
-
 
 class HomeScreen extends StatefulWidget {
   final String email;
@@ -168,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen>
                     ? const HistoryScreen()
                     : const SizedBox.shrink(),
                 _visited.contains(2)
-                    ? _PlaceholderPage(title: _tabs[2].label)
+                    ? const StatisticsScreen()
                     : const SizedBox.shrink(),
                 _visited.contains(3)
                     ? ProfileScreen(
@@ -187,39 +187,6 @@ class _HomeScreenState extends State<HomeScreen>
           onAddPressed: _openAddSheet,
         ),
       ),
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  final String title;
-
-  const _PlaceholderPage({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final bottom = MediaQuery.paddingOf(context).bottom + 16;
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(24, 24, 24, bottom),
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 28,
-            height: 1.15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.7,
-            color: cs.onSurface,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Halaman $title akan dibuat di sini.',
-          style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
-        ),
-      ],
     );
   }
 }
