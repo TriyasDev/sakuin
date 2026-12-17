@@ -2,7 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
 
-const _namaBulanSingkat = [
+
+const _monthNamesShort = [
   'Jan',
   'Feb',
   'Mar',
@@ -17,7 +18,7 @@ const _namaBulanSingkat = [
   'Des',
 ];
 
-const _namaHari = [
+const _dayNames = [
   'Senin',
   'Selasa',
   'Rabu',
@@ -27,19 +28,19 @@ const _namaHari = [
   'Minggu',
 ];
 
-class StickyHeaderTanggalDelegate extends SliverPersistentHeaderDelegate {
-  final DateTime tanggal;
-  final List<TransaksiItem> transaksiHarian;
+class StickyDateHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final DateTime date;
+  final List<TransactionItem> dailyTransactions;
   final double padHorizontal;
-  final bool tersembunyi;
-  final Color warnaLatar;
+  final bool hidden;
+  final Color backgroundColor;
 
-  const StickyHeaderTanggalDelegate({
-    required this.tanggal,
-    required this.transaksiHarian,
+  const StickyDateHeaderDelegate({
+    required this.date,
+    required this.dailyTransactions,
     required this.padHorizontal,
-    required this.tersembunyi,
-    required this.warnaLatar,
+    required this.hidden,
+    required this.backgroundColor,
   });
 
   @override
@@ -56,41 +57,41 @@ class StickyHeaderTanggalDelegate extends SliverPersistentHeaderDelegate {
   ) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final gelap = Theme.of(context).brightness == Brightness.dark;
-    final warnaPositif = gelap
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final positiveColor = isDark
         ? const Color(0xFF4ADE80)
         : const Color(0xFF15803D);
 
-    int bersihHarian = 0;
-    for (final tx in transaksiHarian) {
-      if (tx.jenis == JenisTransaksi.pemasukan) bersihHarian += tx.nominal;
-      if (tx.jenis == JenisTransaksi.pengeluaran) bersihHarian -= tx.nominal;
+    int dailyNet = 0;
+    for (final tx in dailyTransactions) {
+      if (tx.type == TransactionType.income) dailyNet += tx.amount;
+      if (tx.type == TransactionType.expense) dailyNet -= tx.amount;
     }
 
-    final tanda = bersihHarian > 0 ? '+' : (bersihHarian < 0 ? '-' : '');
-    final teksBersih = tersembunyi
+    final sign = dailyNet > 0 ? '+' : (dailyNet < 0 ? '-' : '');
+    final netText = hidden
         ? 'Rp •••••'
-        : '$tanda${formatRupiah(bersihHarian.abs())}';
+        : '$sign${formatRupiah(dailyNet.abs())}';
 
     return Container(
-      color: warnaLatar.withValues(alpha: 0.96),
+      color: backgroundColor.withValues(alpha: 0.96),
       padding: EdgeInsets.symmetric(horizontal: padHorizontal),
       alignment: Alignment.center,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            '${_namaHari[tanggal.weekday - 1]}, ${tanggal.day} ${_namaBulanSingkat[tanggal.month - 1]} ${tanggal.year}',
+            '${_dayNames[date.weekday - 1]}, ${date.day} ${_monthNamesShort[date.month - 1]} ${date.year}',
             style: tt.labelMedium?.copyWith(
               fontWeight: FontWeight.w700,
               color: cs.onSurfaceVariant,
             ),
           ),
           Text(
-            teksBersih,
+            netText,
             style: tt.labelMedium?.copyWith(
               fontWeight: FontWeight.w700,
-              color: bersihHarian > 0 ? warnaPositif : cs.onSurfaceVariant,
+              color: dailyNet > 0 ? positiveColor : cs.onSurfaceVariant,
             ),
           ),
         ],
@@ -99,47 +100,47 @@ class StickyHeaderTanggalDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(covariant StickyHeaderTanggalDelegate oldDelegate) {
-    return oldDelegate.tanggal != tanggal ||
-        oldDelegate.tersembunyi != tersembunyi ||
-        oldDelegate.warnaLatar != warnaLatar ||
-        oldDelegate.transaksiHarian.length != transaksiHarian.length;
+  bool shouldRebuild(covariant StickyDateHeaderDelegate oldDelegate) {
+    return oldDelegate.date != date ||
+        oldDelegate.hidden != hidden ||
+        oldDelegate.backgroundColor != backgroundColor ||
+        oldDelegate.dailyTransactions.length != dailyTransactions.length;
   }
 }
 
 class HistoryItemCard extends StatelessWidget {
-  final TransaksiItem item;
-  final bool tersembunyi;
+  final TransactionItem item;
+  final bool hidden;
   final VoidCallback onTap;
-  final VoidCallback onDuplikat;
-  final VoidCallback onHapus;
+  final VoidCallback onDuplicate;
+  final VoidCallback onDelete;
 
   const HistoryItemCard({
     super.key,
     required this.item,
-    required this.tersembunyi,
+    required this.hidden,
     required this.onTap,
-    required this.onDuplikat,
-    required this.onHapus,
+    required this.onDuplicate,
+    required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final gelap = Theme.of(context).brightness == Brightness.dark;
-    final warnaPositif = gelap
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final positiveColor = isDark
         ? const Color(0xFF4ADE80)
         : const Color(0xFF15803D);
 
-    final (prefix, warnaNominal, warnaIkon) = switch (item.jenis) {
-      JenisTransaksi.pemasukan => ('+', warnaPositif, warnaPositif),
-      JenisTransaksi.pengeluaran => ('-', cs.error, cs.primary),
-      JenisTransaksi.transfer => ('', cs.primary, cs.onSurfaceVariant),
+    final (prefix, amountColor, iconColor) = switch (item.type) {
+      TransactionType.income => ('+', positiveColor, positiveColor),
+      TransactionType.expense => ('-', cs.error, cs.primary),
+      TransactionType.transfer => ('', cs.primary, cs.onSurfaceVariant),
     };
 
-    final jam = item.waktu.hour.toString().padLeft(2, '0');
-    final menit = item.waktu.minute.toString().padLeft(2, '0');
+    final hour = item.time.hour.toString().padLeft(2, '0');
+    final minute = item.time.minute.toString().padLeft(2, '0');
 
     return Dismissible(
       key: ValueKey(item.id),
@@ -189,12 +190,12 @@ class HistoryItemCard extends StatelessWidget {
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
-          onDuplikat();
+          onDuplicate();
           return false;
         }
         return true;
       },
-      onDismissed: (_) => onHapus(),
+      onDismissed: (_) => onDelete(),
       child: Material(
         color: cs.surface,
         shape: RoundedRectangleBorder(
@@ -215,7 +216,7 @@ class HistoryItemCard extends StatelessWidget {
                     color: cs.surfaceContainerLow,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(item.ikon, size: 20, color: warnaIkon),
+                  child: Icon(item.icon, size: 20, color: iconColor),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -223,7 +224,7 @@ class HistoryItemCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.judul,
+                        item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: tt.bodyMedium?.copyWith(
@@ -231,10 +232,10 @@ class HistoryItemCard extends StatelessWidget {
                           color: cs.onSurface,
                         ),
                       ),
-                      if (item.catatan.isNotEmpty) ...[
+                      if (item.note.isNotEmpty) ...[
                         const SizedBox(height: 1),
                         Text(
-                          item.catatan,
+                          item.note,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: tt.bodySmall?.copyWith(
@@ -255,7 +256,7 @@ class HistoryItemCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              item.dompet,
+                              item.wallet,
                               style: tt.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: cs.onSurfaceVariant,
@@ -265,7 +266,7 @@ class HistoryItemCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              '${item.kategori} • $jam:$menit',
+                              '${item.category} • $hour:$minute',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: tt.labelSmall?.copyWith(
@@ -280,12 +281,12 @@ class HistoryItemCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  tersembunyi
+                  hidden
                       ? 'Rp •••••'
-                      : '$prefix${formatRupiah(item.nominal)}',
+                      : '$prefix${formatRupiah(item.amount)}',
                   style: tt.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: warnaNominal,
+                    color: amountColor,
                   ),
                 ),
               ],
@@ -298,12 +299,12 @@ class HistoryItemCard extends StatelessWidget {
 }
 
 class HistoryEmptyState extends StatelessWidget {
-  final bool adaFilterAktif;
+  final bool hasActiveFilter;
   final VoidCallback onResetPressed;
 
   const HistoryEmptyState({
     super.key,
-    required this.adaFilterAktif,
+    required this.hasActiveFilter,
     required this.onResetPressed,
   });
 
@@ -330,7 +331,7 @@ class HistoryEmptyState extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              adaFilterAktif
+              hasActiveFilter
                   ? Icons.search_off_rounded
                   : Icons.receipt_long_outlined,
               size: 26,
@@ -339,7 +340,7 @@ class HistoryEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            adaFilterAktif
+            hasActiveFilter
                 ? 'Transaksi Tidak Ditemukan'
                 : 'Belum Ada Riwayat Transaksi',
             textAlign: TextAlign.center,
@@ -350,13 +351,13 @@ class HistoryEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            adaFilterAktif
+            hasActiveFilter
                 ? 'Coba ubah kata kunci pencarian, periode waktu, atau reset filter yang sedang aktif.'
                 : 'Catat pemasukan, pengeluaran, atau transfer pertamamu lewat tombol + di bawah.',
             textAlign: TextAlign.center,
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
-          if (adaFilterAktif) ...[
+          if (hasActiveFilter) ...[
             const SizedBox(height: 16),
             TextButton.icon(
               onPressed: onResetPressed,

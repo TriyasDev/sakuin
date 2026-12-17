@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
-import '../../../features/home/screens/home_tab.dart';
 import '../../../shared/widgets/nav_bottom.dart';
-import '../../../features/transaction/widgets/add_transaction_sheet.dart';
-import '../../../features/profile/screens/profile_screen.dart';
+import '../../history/screens/history_screen.dart';
+import '../../profile/screens/profile_screen.dart';
+import '../../transaction/widgets/add_transaction_sheet.dart';
+import 'home_tab.dart';
+
 
 class HomeScreen extends StatefulWidget {
   final String email;
@@ -41,42 +43,42 @@ class _HomeScreenState extends State<HomeScreen>
   ];
 
   // Dummy data rapi — tinggal ganti dengan State Management / Repository nanti
-  static const _dummyRingkasan = RingkasanKeuangan(
-    periodeLabel: 'Des 2026',
-    totalSaldo: 4250000,
-    totalPemasukan: 6800000,
-    totalPengeluaran: 2550000,
-    batasAnggaran: 4000000,
-    anggaranTerpakai: 2550000,
+  static const _dummySummary = FinanceSummary(
+    periodLabel: 'Des 2026',
+    totalBalance: 4250000,
+    totalIncome: 6800000,
+    totalExpense: 2550000,
+    budgetLimit: 4000000,
+    budgetUsed: 2550000,
   );
 
-  static final _dummyTransaksi = <TransaksiItem>[
-    TransaksiItem(
+  static final _dummyTransactions = <TransactionItem>[
+    TransactionItem(
       id: 'tx-1',
-      judul: 'Makan Siang',
-      kategori: 'Makanan',
-      ikon: Icons.ramen_dining_outlined,
-      nominal: 35000,
-      jenis: JenisTransaksi.pengeluaran,
-      waktu: DateTime(2026, 12, 11, 14, 8),
+      title: 'Makan Siang',
+      category: 'Makanan',
+      icon: Icons.ramen_dining_outlined,
+      amount: 35000,
+      type: TransactionType.expense,
+      time: DateTime(2026, 12, 11, 14, 8),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-2',
-      judul: 'Bensin Motor',
-      kategori: 'Transport',
-      ikon: Icons.directions_car_outlined,
-      nominal: 25000,
-      jenis: JenisTransaksi.pengeluaran,
-      waktu: DateTime(2026, 12, 11, 9, 15),
+      title: 'Bensin Motor',
+      category: 'Transport',
+      icon: Icons.directions_car_outlined,
+      amount: 25000,
+      type: TransactionType.expense,
+      time: DateTime(2026, 12, 11, 9, 15),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-3',
-      judul: 'Belanja Bulanan',
-      kategori: 'Belanja',
-      ikon: Icons.shopping_bag_outlined,
-      nominal: 420000,
-      jenis: JenisTransaksi.pengeluaran,
-      waktu: DateTime(2026, 11, 28, 16, 45),
+      title: 'Belanja Bulanan',
+      category: 'Belanja',
+      icon: Icons.shopping_bag_outlined,
+      amount: 420000,
+      type: TransactionType.expense,
+      time: DateTime(2026, 11, 28, 16, 45),
     ),
   ];
 
@@ -94,11 +96,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   final _visited = <int>{0};
 
-  String get _namaDariEmail {
-    final bagian = widget.email.split('@').first.trim();
-    if (bagian.isEmpty) return 'Budi';
-    final kataPertama = bagian.split(RegExp(r'[._-]')).first;
-    return kataPertama[0].toUpperCase() + kataPertama.substring(1);
+  String get _nameFromEmail {
+    final namePart = widget.email.split('@').first.trim();
+    if (namePart.isEmpty) return 'Budi';
+    final firstWord = namePart.split(RegExp(r'[._-]')).first;
+    return firstWord[0].toUpperCase() + firstWord.substring(1);
   }
 
   @override
@@ -156,14 +158,14 @@ class _HomeScreenState extends State<HomeScreen>
             child: IndexedStack(
               index: _index,
               children: [
-                BerandaTab(
-                  namaPengguna: _namaDariEmail,
-                  ringkasan: _dummyRingkasan,
-                  daftarTransaksi: _dummyTransaksi,
+                HomeTab(
+                  userName: _nameFromEmail,
+                  summary: _dummySummary,
+                  transactions: _dummyTransactions,
                   onSeeAllPressed: () => _selectTab(1),
                 ),
                 _visited.contains(1)
-                    ? _PlaceholderPage(title: _tabs[1].label)
+                    ? const HistoryScreen()
                     : const SizedBox.shrink(),
                 _visited.contains(2)
                     ? _PlaceholderPage(title: _tabs[2].label)
@@ -171,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen>
                 _visited.contains(3)
                     ? ProfileScreen(
                         email: widget.email,
-                        namaPengguna: _namaDariEmail,
+                        userName: _nameFromEmail,
                       )
                     : const SizedBox.shrink(),
               ],

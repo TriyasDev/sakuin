@@ -3,30 +3,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-enum UrutanRiwayat { terbaru, terlama, nominalTerbesar, nominalTerkecil }
+
+enum HistorySort { newest, oldest, highestAmount, lowestAmount }
 
 class HistoryHeader extends StatelessWidget {
-  final bool tampilkanTombolKembali;
-  final bool modeCari;
-  final TextEditingController cariController;
-  final bool nominalTersembunyi;
-  final bool adaSortAktif;
-  final VoidCallback onTogglePrivasi;
-  final VoidCallback onToggleCari;
-  final ValueChanged<String> onCariChanged;
+  final bool showBackButton;
+  final bool searchMode;
+  final TextEditingController searchController;
+  final bool amountsHidden;
+  final bool hasActiveSort;
+  final VoidCallback onTogglePrivacy;
+  final VoidCallback onToggleSearch;
+  final ValueChanged<String> onSearchChanged;
   final VoidCallback onSortPressed;
   final VoidCallback onExportPressed;
 
   const HistoryHeader({
     super.key,
-    required this.tampilkanTombolKembali,
-    required this.modeCari,
-    required this.cariController,
-    required this.nominalTersembunyi,
-    required this.adaSortAktif,
-    required this.onTogglePrivasi,
-    required this.onToggleCari,
-    required this.onCariChanged,
+    required this.showBackButton,
+    required this.searchMode,
+    required this.searchController,
+    required this.amountsHidden,
+    required this.hasActiveSort,
+    required this.onTogglePrivacy,
+    required this.onToggleSearch,
+    required this.onSearchChanged,
     required this.onSortPressed,
     required this.onExportPressed,
   });
@@ -41,7 +42,7 @@ class HistoryHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            if (tampilkanTombolKembali)
+            if (showBackButton)
               IconButton(
                 tooltip: 'Kembali',
                 onPressed: () => Navigator.of(context).maybePop(),
@@ -74,12 +75,12 @@ class HistoryHeader extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: nominalTersembunyi
+              tooltip: amountsHidden
                   ? 'Tampilkan nominal'
                   : 'Sembunyikan nominal',
-              onPressed: onTogglePrivasi,
+              onPressed: onTogglePrivacy,
               icon: Icon(
-                nominalTersembunyi
+                amountsHidden
                     ? Icons.visibility_off_outlined
                     : Icons.visibility_outlined,
                 size: 21,
@@ -88,12 +89,12 @@ class HistoryHeader extends StatelessWidget {
               visualDensity: VisualDensity.compact,
             ),
             IconButton(
-              tooltip: modeCari ? 'Tutup pencarian' : 'Cari transaksi',
-              onPressed: onToggleCari,
+              tooltip: searchMode ? 'Tutup pencarian' : 'Cari transaksi',
+              onPressed: onToggleSearch,
               icon: Icon(
-                modeCari ? Icons.close_rounded : Icons.search_rounded,
+                searchMode ? Icons.close_rounded : Icons.search_rounded,
                 size: 22,
-                color: modeCari ? cs.primary : cs.onSurface,
+                color: searchMode ? cs.primary : cs.onSurface,
               ),
               visualDensity: VisualDensity.compact,
             ),
@@ -103,7 +104,7 @@ class HistoryHeader extends StatelessWidget {
               icon: Icon(
                 Icons.swap_vert_rounded,
                 size: 22,
-                color: adaSortAktif ? cs.primary : cs.onSurface,
+                color: hasActiveSort ? cs.primary : cs.onSurface,
               ),
               visualDensity: VisualDensity.compact,
             ),
@@ -121,18 +122,18 @@ class HistoryHeader extends StatelessWidget {
         ),
         AnimatedSize(
           duration: const Duration(milliseconds: 240),
-          curve: kurvaApple,
-          child: modeCari
+          curve: appleCurve,
+          child: searchMode
               ? Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: TextField(
-                    controller: cariController,
+                    controller: searchController,
                     autofocus: true,
                     autocorrect: false,
                     enableSuggestions: false,
                     textInputAction: TextInputAction.search,
                     inputFormatters: [LengthLimitingTextInputFormatter(60)],
-                    onChanged: onCariChanged,
+                    onChanged: onSearchChanged,
                     decoration: InputDecoration(
                       hintText: 'Cari nama, catatan, kategori, dompet...',
                       prefixIcon: Icon(
@@ -140,13 +141,13 @@ class HistoryHeader extends StatelessWidget {
                         size: 20,
                         color: cs.onSurfaceVariant,
                       ),
-                      suffixIcon: cariController.text.isNotEmpty
+                      suffixIcon: searchController.text.isNotEmpty
                           ? IconButton(
                               tooltip: 'Bersihkan',
                               icon: const Icon(Icons.cancel_rounded, size: 18),
                               onPressed: () {
-                                cariController.clear();
-                                onCariChanged('');
+                                searchController.clear();
+                                onSearchChanged('');
                               },
                             )
                           : null,

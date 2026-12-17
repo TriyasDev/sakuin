@@ -7,8 +7,9 @@ import '../widgets/history_filter_bar.dart';
 import '../widgets/history_header.dart';
 import '../widgets/history_item_card.dart';
 
+
 class HistoryScreen extends StatefulWidget {
-  final List<TransaksiItem>? initialTransactions;
+  final List<TransactionItem>? initialTransactions;
 
   const HistoryScreen({super.key, this.initialTransactions});
 
@@ -18,23 +19,23 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen>
     with WidgetsBindingObserver {
-  bool _nominalTersembunyi = true;
-  bool _modeCari = false;
-  final _cariC = TextEditingController();
-  String _kataKunci = '';
+  bool _amountsHidden = true;
+  bool _searchMode = false;
+  final _searchController = TextEditingController();
+  String _query = '';
 
-  DateTime _bulanTerpilih = DateTime(2026, 12);
-  DateTimeRange? _rentangKustom;
+  DateTime _selectedMonth = DateTime(2026, 12);
+  DateTimeRange? _customRange;
 
-  JenisTransaksi? _filterJenis;
-  String _filterDompet = 'Semua';
-  String _filterKategori = 'Semua';
-  UrutanRiwayat _urutan = UrutanRiwayat.terbaru;
+  TransactionType? _typeFilter;
+  String _walletFilter = 'Semua';
+  String _categoryFilter = 'Semua';
+  HistorySort _sort = HistorySort.newest;
 
-  late List<TransaksiItem> _semuaTransaksi;
+  late List<TransactionItem> _allTransactions;
 
-  static const _daftarDompet = ['Semua', 'BCA', 'GoPay', 'Tunai', 'Mandiri'];
-  static const _daftarKategori = [
+  static const _walletOptions = ['Semua', 'BCA', 'GoPay', 'Tunai', 'Mandiri'];
+  static const _categoryOptions = [
     'Semua',
     'Makanan',
     'Transport',
@@ -49,7 +50,7 @@ class _HistoryScreenState extends State<HistoryScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _semuaTransaksi = List<TransaksiItem>.from(
+    _allTransactions = List<TransactionItem>.from(
       widget.initialTransactions ?? _dummyData(),
     );
   }
@@ -57,8 +58,8 @@ class _HistoryScreenState extends State<HistoryScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _cariC.clear();
-    _cariC.dispose();
+    _searchController.clear();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -67,205 +68,205 @@ class _HistoryScreenState extends State<HistoryScreen>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if (!_nominalTersembunyi && mounted) {
-        setState(() => _nominalTersembunyi = true);
+      if (!_amountsHidden && mounted) {
+        setState(() => _amountsHidden = true);
       }
     }
   }
 
-  static List<TransaksiItem> _dummyData() => [
-    TransaksiItem(
+  static List<TransactionItem> _dummyData() => [
+    TransactionItem(
       id: 'tx-101',
-      judul: 'Makan Siang Nasi Padang',
-      catatan: 'Warung Padang Sederhana dekat kantor',
-      kategori: 'Makanan',
-      dompet: 'GoPay',
-      ikon: Icons.restaurant_rounded,
-      nominal: 35000,
-      jenis: JenisTransaksi.pengeluaran,
-      waktu: DateTime(2026, 12, 11, 14, 8),
+      title: 'Makan Siang Nasi Padang',
+      note: 'Warung Padang Sederhana dekat kantor',
+      category: 'Makanan',
+      wallet: 'GoPay',
+      icon: Icons.restaurant_rounded,
+      amount: 35000,
+      type: TransactionType.expense,
+      time: DateTime(2026, 12, 11, 14, 8),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-102',
-      judul: 'Bensin Motor Pertamax',
-      catatan: 'SPBU Dago',
-      kategori: 'Transport',
-      dompet: 'Tunai',
-      ikon: Icons.directions_car_rounded,
-      nominal: 25000,
-      jenis: JenisTransaksi.pengeluaran,
-      waktu: DateTime(2026, 12, 11, 9, 15),
+      title: 'Bensin Motor Pertamax',
+      note: 'SPBU Dago',
+      category: 'Transport',
+      wallet: 'Tunai',
+      icon: Icons.directions_car_rounded,
+      amount: 25000,
+      type: TransactionType.expense,
+      time: DateTime(2026, 12, 11, 9, 15),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-103',
-      judul: 'Pindah Saldo ke GoPay',
-      catatan: 'Top up saldo harian',
-      kategori: 'Transfer',
-      dompet: 'BCA',
-      ikon: Icons.swap_horiz_rounded,
-      nominal: 300000,
-      jenis: JenisTransaksi.transfer,
-      waktu: DateTime(2026, 12, 10, 19, 30),
+      title: 'Pindah Saldo ke GoPay',
+      note: 'Top up saldo harian',
+      category: 'Transfer',
+      wallet: 'BCA',
+      icon: Icons.swap_horiz_rounded,
+      amount: 300000,
+      type: TransactionType.transfer,
+      time: DateTime(2026, 12, 10, 19, 30),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-104',
-      judul: 'Honor Desain UI Mobile',
-      catatan: 'Termin kedua proyek klien',
-      kategori: 'Freelance',
-      dompet: 'BCA',
-      ikon: Icons.laptop_mac_rounded,
-      nominal: 1500000,
-      jenis: JenisTransaksi.pemasukan,
-      waktu: DateTime(2026, 12, 8, 11, 20),
+      title: 'Honor Desain UI Mobile',
+      note: 'Termin kedua proyek klien',
+      category: 'Freelance',
+      wallet: 'BCA',
+      icon: Icons.laptop_mac_rounded,
+      amount: 1500000,
+      type: TransactionType.income,
+      time: DateTime(2026, 12, 8, 11, 20),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-105',
-      judul: 'Tagihan Internet & Listrik',
-      catatan: 'Pembayaran rutin bulanan',
-      kategori: 'Tagihan',
-      dompet: 'BCA',
-      ikon: Icons.receipt_long_outlined,
-      nominal: 485000,
-      jenis: JenisTransaksi.pengeluaran,
-      waktu: DateTime(2026, 12, 5, 8, 45),
+      title: 'Tagihan Internet & Listrik',
+      note: 'Pembayaran rutin bulanan',
+      category: 'Tagihan',
+      wallet: 'BCA',
+      icon: Icons.receipt_long_outlined,
+      amount: 485000,
+      type: TransactionType.expense,
+      time: DateTime(2026, 12, 5, 8, 45),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-106',
-      judul: 'Gaji Bulanan',
-      catatan: 'Gaji pokok Desember',
-      kategori: 'Gaji',
-      dompet: 'BCA',
-      ikon: Icons.work_outline_rounded,
-      nominal: 6800000,
-      jenis: JenisTransaksi.pemasukan,
-      waktu: DateTime(2026, 12, 1, 9, 0),
+      title: 'Gaji Bulanan',
+      note: 'Gaji pokok Desember',
+      category: 'Gaji',
+      wallet: 'BCA',
+      icon: Icons.work_outline_rounded,
+      amount: 6800000,
+      type: TransactionType.income,
+      time: DateTime(2026, 12, 1, 9, 0),
     ),
-    TransaksiItem(
+    TransactionItem(
       id: 'tx-107',
-      judul: 'Belanja Kebutuhan Rumah',
-      catatan: 'Supermarket akhir bulan',
-      kategori: 'Belanja',
-      dompet: 'Mandiri',
-      ikon: Icons.shopping_bag_outlined,
-      nominal: 420000,
-      jenis: JenisTransaksi.pengeluaran,
-      waktu: DateTime(2026, 11, 28, 16, 45),
+      title: 'Belanja Kebutuhan Rumah',
+      note: 'Supermarket akhir bulan',
+      category: 'Belanja',
+      wallet: 'Mandiri',
+      icon: Icons.shopping_bag_outlined,
+      amount: 420000,
+      type: TransactionType.expense,
+      time: DateTime(2026, 11, 28, 16, 45),
     ),
   ];
 
-  List<TransaksiItem> get _transaksiTersaring {
-    final q = _kataKunci.trim().toLowerCase();
+  List<TransactionItem> get _filteredTransactions {
+    final q = _query.trim().toLowerCase();
 
-    final hasil = _semuaTransaksi.where((item) {
-      if (_rentangKustom != null) {
-        final awal = DateTime(
-          _rentangKustom!.start.year,
-          _rentangKustom!.start.month,
-          _rentangKustom!.start.day,
+    final result = _allTransactions.where((item) {
+      if (_customRange != null) {
+        final start = DateTime(
+          _customRange!.start.year,
+          _customRange!.start.month,
+          _customRange!.start.day,
         );
-        final akhir = DateTime(
-          _rentangKustom!.end.year,
-          _rentangKustom!.end.month,
-          _rentangKustom!.end.day,
+        final end = DateTime(
+          _customRange!.end.year,
+          _customRange!.end.month,
+          _customRange!.end.day,
           23,
           59,
           59,
         );
-        if (item.waktu.isBefore(awal) || item.waktu.isAfter(akhir)) {
+        if (item.time.isBefore(start) || item.time.isAfter(end)) {
           return false;
         }
-      } else if (item.waktu.year != _bulanTerpilih.year ||
-          item.waktu.month != _bulanTerpilih.month) {
+      } else if (item.time.year != _selectedMonth.year ||
+          item.time.month != _selectedMonth.month) {
         return false;
       }
 
-      if (_filterJenis != null && item.jenis != _filterJenis) return false;
-      if (_filterDompet != 'Semua' && item.dompet != _filterDompet) {
+      if (_typeFilter != null && item.type != _typeFilter) return false;
+      if (_walletFilter != 'Semua' && item.wallet != _walletFilter) {
         return false;
       }
-      if (_filterKategori != 'Semua' && item.kategori != _filterKategori) {
+      if (_categoryFilter != 'Semua' && item.category != _categoryFilter) {
         return false;
       }
 
       if (q.isNotEmpty) {
-        return item.judul.toLowerCase().contains(q) ||
-            item.catatan.toLowerCase().contains(q) ||
-            item.kategori.toLowerCase().contains(q) ||
-            item.dompet.toLowerCase().contains(q);
+        return item.title.toLowerCase().contains(q) ||
+            item.note.toLowerCase().contains(q) ||
+            item.category.toLowerCase().contains(q) ||
+            item.wallet.toLowerCase().contains(q);
       }
       return true;
     }).toList();
 
-    hasil.sort(
-      (a, b) => switch (_urutan) {
-        UrutanRiwayat.terbaru => b.waktu.compareTo(a.waktu),
-        UrutanRiwayat.terlama => a.waktu.compareTo(b.waktu),
-        UrutanRiwayat.nominalTerbesar => b.nominal.compareTo(a.nominal),
-        UrutanRiwayat.nominalTerkecil => a.nominal.compareTo(b.nominal),
+    result.sort(
+      (a, b) => switch (_sort) {
+        HistorySort.newest => b.time.compareTo(a.time),
+        HistorySort.oldest => a.time.compareTo(b.time),
+        HistorySort.highestAmount => b.amount.compareTo(a.amount),
+        HistorySort.lowestAmount => a.amount.compareTo(b.amount),
       },
     );
 
-    return hasil;
+    return result;
   }
 
-  List<MapEntry<DateTime, List<TransaksiItem>>> _kelompokkanTanggal(
-    List<TransaksiItem> list,
+  List<MapEntry<DateTime, List<TransactionItem>>> _groupByDate(
+    List<TransactionItem> list,
   ) {
-    final map = <DateTime, List<TransaksiItem>>{};
+    final map = <DateTime, List<TransactionItem>>{};
     for (final item in list) {
-      final tgl = DateTime(item.waktu.year, item.waktu.month, item.waktu.day);
-      map.putIfAbsent(tgl, () => []).add(item);
+      final day = DateTime(item.time.year, item.time.month, item.time.day);
+      map.putIfAbsent(day, () => []).add(item);
     }
     return map.entries.toList();
   }
 
-  Future<void> _pilihRentangTanggal() async {
+  Future<void> _pickDateRange() async {
     HapticFeedback.selectionClick();
     final now = DateTime.now();
-    final hasil = await showDateRangePicker(
+    final result = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime(now.year + 1, 12, 31),
-      initialDateRange: _rentangKustom,
+      initialDateRange: _customRange,
       helpText: 'Pilih Rentang Tanggal',
       saveText: 'Terapkan',
     );
-    if (hasil != null && mounted) setState(() => _rentangKustom = hasil);
+    if (result != null && mounted) setState(() => _customRange = result);
   }
 
-  void _duplikat(TransaksiItem item) {
+  void _duplicate(TransactionItem item) {
     HapticFeedback.lightImpact();
-    final salinan = item.copyWith(
+    final copy = item.copyWith(
       id: 'tx-${DateTime.now().microsecondsSinceEpoch}',
-      waktu: DateTime.now(),
+      time: DateTime.now(),
     );
-    setState(() => _semuaTransaksi.insert(0, salinan));
-    _snack('Catatan "${item.judul}" diduplikat.');
+    setState(() => _allTransactions.insert(0, copy));
+    _snack('Catatan "${item.title}" diduplikat.');
   }
 
-  void _hapus(TransaksiItem item) {
+  void _delete(TransactionItem item) {
     HapticFeedback.mediumImpact();
-    final idx = _semuaTransaksi.indexWhere((e) => e.id == item.id);
+    final idx = _allTransactions.indexWhere((e) => e.id == item.id);
     if (idx == -1) return;
-    setState(() => _semuaTransaksi.removeAt(idx));
+    setState(() => _allTransactions.removeAt(idx));
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('Catatan "${item.judul}" dihapus.'),
+          content: Text('Catatan "${item.title}" dihapus.'),
           action: SnackBarAction(
             label: 'Urungkan',
             onPressed: () {
-              if (mounted) setState(() => _semuaTransaksi.insert(idx, item));
+              if (mounted) setState(() => _allTransactions.insert(idx, item));
             },
           ),
         ),
       );
   }
 
-  void _bukaSort() {
+  void _openSort() {
     HapticFeedback.selectionClick();
     showModalBottomSheet<void>(
       context: context,
@@ -277,16 +278,16 @@ class _HistoryScreenState extends State<HistoryScreen>
       ),
       builder: (ctx) {
         final cs = Theme.of(ctx).colorScheme;
-        final opsi = [
-          (UrutanRiwayat.terbaru, 'Terbaru', Icons.schedule_rounded),
-          (UrutanRiwayat.terlama, 'Terlama', Icons.history_rounded),
+        final options = [
+          (HistorySort.newest, 'Terbaru', Icons.schedule_rounded),
+          (HistorySort.oldest, 'Terlama', Icons.history_rounded),
           (
-            UrutanRiwayat.nominalTerbesar,
+            HistorySort.highestAmount,
             'Nominal Terbesar',
             Icons.arrow_upward_rounded,
           ),
           (
-            UrutanRiwayat.nominalTerkecil,
+            HistorySort.lowestAmount,
             'Nominal Terkecil',
             Icons.arrow_downward_rounded,
           ),
@@ -303,20 +304,20 @@ class _HistoryScreenState extends State<HistoryScreen>
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              for (final (nilai, label, ikon) in opsi)
+              for (final (value, label, icon) in options)
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   leading: Icon(
-                    ikon,
+                    icon,
                     size: 20,
-                    color: _urutan == nilai ? cs.primary : cs.onSurfaceVariant,
+                    color: _sort == value ? cs.primary : cs.onSurfaceVariant,
                   ),
                   title: Text(label),
-                  trailing: _urutan == nilai
+                  trailing: _sort == value
                       ? Icon(Icons.check_rounded, color: cs.primary)
                       : null,
                   onTap: () {
-                    setState(() => _urutan = nilai);
+                    setState(() => _sort = value);
                     Navigator.of(ctx).pop();
                   },
                 ),
@@ -327,7 +328,7 @@ class _HistoryScreenState extends State<HistoryScreen>
     );
   }
 
-  void _bukaExport(int jumlah) {
+  void _openExport(int count) {
     HapticFeedback.selectionClick();
     showModalBottomSheet<void>(
       context: context,
@@ -344,7 +345,7 @@ class _HistoryScreenState extends State<HistoryScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Ekspor Riwayat ($jumlah Transaksi)',
+              'Ekspor Riwayat ($count Transaksi)',
               style: Theme.of(ctx).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
@@ -356,7 +357,7 @@ class _HistoryScreenState extends State<HistoryScreen>
               subtitle: const Text('Format spreadsheet (Excel / Sheets)'),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _snack('Berkas CSV ($jumlah transaksi) siap diunduh.');
+                _snack('Berkas CSV ($count transaksi) siap diunduh.');
               },
             ),
             ListTile(
@@ -366,7 +367,7 @@ class _HistoryScreenState extends State<HistoryScreen>
               subtitle: const Text('Laporan ringkas siap cetak'),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _snack('Laporan PDF ($jumlah transaksi) siap diunduh.');
+                _snack('Laporan PDF ($count transaksi) siap diunduh.');
               },
             ),
           ],
@@ -375,11 +376,11 @@ class _HistoryScreenState extends State<HistoryScreen>
     );
   }
 
-  void _snack(String teks) {
+  void _snack(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(behavior: SnackBarBehavior.floating, content: Text(teks)),
+        SnackBar(behavior: SnackBarBehavior.floating, content: Text(text)),
       );
   }
 
@@ -387,20 +388,20 @@ class _HistoryScreenState extends State<HistoryScreen>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final dalamTabShell = Scaffold.maybeOf(context) != null;
+    final insideTabShell = Scaffold.maybeOf(context) != null;
     final bottomPad =
-        MediaQuery.paddingOf(context).bottom + (dalamTabShell ? 112 : 28);
+        MediaQuery.paddingOf(context).bottom + (insideTabShell ? 112 : 28);
 
-    final daftar = _transaksiTersaring;
-    final totalMasuk = daftar
-        .where((e) => e.jenis == JenisTransaksi.pemasukan)
-        .fold(0, (s, e) => s + e.nominal);
-    final totalKeluar = daftar
-        .where((e) => e.jenis == JenisTransaksi.pengeluaran)
-        .fold(0, (s, e) => s + e.nominal);
-    final grupTanggal = _kelompokkanTanggal(daftar);
+    final filtered = _filteredTransactions;
+    final totalIncome = filtered
+        .where((e) => e.type == TransactionType.income)
+        .fold(0, (s, e) => s + e.amount);
+    final totalExpense = filtered
+        .where((e) => e.type == TransactionType.expense)
+        .fold(0, (s, e) => s + e.amount);
+    final dateGroups = _groupByDate(filtered);
 
-    final konten = LayoutBuilder(
+    final content = LayoutBuilder(
       builder: (context, constraints) {
         final padH = constraints.maxWidth < 360 ? 16.0 : 20.0;
 
@@ -416,31 +417,31 @@ class _HistoryScreenState extends State<HistoryScreen>
                   padding: EdgeInsets.fromLTRB(padH, 16, padH, 12),
                   sliver: SliverToBoxAdapter(
                     child: HistoryHeader(
-                      tampilkanTombolKembali:
-                          !dalamTabShell && Navigator.canPop(context),
-                      modeCari: _modeCari,
-                      cariController: _cariC,
-                      nominalTersembunyi: _nominalTersembunyi,
-                      adaSortAktif: _urutan != UrutanRiwayat.terbaru,
-                      onTogglePrivasi: () {
+                      showBackButton:
+                          !insideTabShell && Navigator.canPop(context),
+                      searchMode: _searchMode,
+                      searchController: _searchController,
+                      amountsHidden: _amountsHidden,
+                      hasActiveSort: _sort != HistorySort.newest,
+                      onTogglePrivacy: () {
                         HapticFeedback.selectionClick();
                         setState(
-                          () => _nominalTersembunyi = !_nominalTersembunyi,
+                          () => _amountsHidden = !_amountsHidden,
                         );
                       },
-                      onToggleCari: () {
+                      onToggleSearch: () {
                         HapticFeedback.selectionClick();
                         setState(() {
-                          _modeCari = !_modeCari;
-                          if (!_modeCari) {
-                            _cariC.clear();
-                            _kataKunci = '';
+                          _searchMode = !_searchMode;
+                          if (!_searchMode) {
+                            _searchController.clear();
+                            _query = '';
                           }
                         });
                       },
-                      onCariChanged: (v) => setState(() => _kataKunci = v),
-                      onSortPressed: _bukaSort,
-                      onExportPressed: () => _bukaExport(daftar.length),
+                      onSearchChanged: (v) => setState(() => _query = v),
+                      onSortPressed: _openSort,
+                      onExportPressed: () => _openExport(filtered.length),
                     ),
                   ),
                 ),
@@ -448,117 +449,117 @@ class _HistoryScreenState extends State<HistoryScreen>
                   padding: EdgeInsets.fromLTRB(padH, 0, padH, 14),
                   sliver: SliverToBoxAdapter(
                     child: HistoryFilterSection(
-                      bulanTerpilih: _bulanTerpilih,
-                      rentangKustom: _rentangKustom,
-                      onBulanSebelumnya: () {
+                      selectedMonth: _selectedMonth,
+                      customRange: _customRange,
+                      onPreviousMonth: () {
                         HapticFeedback.selectionClick();
                         setState(() {
-                          _rentangKustom = null;
-                          _bulanTerpilih = DateTime(
-                            _bulanTerpilih.year,
-                            _bulanTerpilih.month - 1,
+                          _customRange = null;
+                          _selectedMonth = DateTime(
+                            _selectedMonth.year,
+                            _selectedMonth.month - 1,
                           );
                         });
                       },
-                      onBulanBerikutnya: () {
+                      onNextMonth: () {
                         HapticFeedback.selectionClick();
                         setState(() {
-                          _rentangKustom = null;
-                          _bulanTerpilih = DateTime(
-                            _bulanTerpilih.year,
-                            _bulanTerpilih.month + 1,
+                          _customRange = null;
+                          _selectedMonth = DateTime(
+                            _selectedMonth.year,
+                            _selectedMonth.month + 1,
                           );
                         });
                       },
-                      onCustomRangePressed: _pilihRentangTanggal,
-                      onResetRange: () => setState(() => _rentangKustom = null),
-                      filterJenis: _filterJenis,
-                      filterDompet: _filterDompet,
-                      filterKategori: _filterKategori,
-                      daftarDompet: _daftarDompet,
-                      daftarKategori: _daftarKategori,
-                      onJenisChanged: (j) {
+                      onCustomRangePressed: _pickDateRange,
+                      onResetRange: () => setState(() => _customRange = null),
+                      typeFilter: _typeFilter,
+                      walletFilter: _walletFilter,
+                      categoryFilter: _categoryFilter,
+                      walletOptions: _walletOptions,
+                      categoryOptions: _categoryOptions,
+                      onTypeChanged: (j) {
                         HapticFeedback.selectionClick();
-                        setState(() => _filterJenis = j);
+                        setState(() => _typeFilter = j);
                       },
-                      onDompetChanged: (d) {
+                      onWalletChanged: (d) {
                         HapticFeedback.selectionClick();
-                        setState(() => _filterDompet = d);
+                        setState(() => _walletFilter = d);
                       },
-                      onKategoriChanged: (k) {
+                      onCategoryChanged: (k) {
                         HapticFeedback.selectionClick();
-                        setState(() => _filterKategori = k);
+                        setState(() => _categoryFilter = k);
                       },
-                      totalMasuk: totalMasuk,
-                      totalKeluar: totalKeluar,
-                      nominalTersembunyi: _nominalTersembunyi,
+                      totalIncome: totalIncome,
+                      totalExpense: totalExpense,
+                      amountsHidden: _amountsHidden,
                     ),
                   ),
                 ),
-                if (grupTanggal.isEmpty)
+                if (dateGroups.isEmpty)
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(padH, 12, padH, bottomPad),
                     sliver: SliverToBoxAdapter(
                       child: HistoryEmptyState(
-                        adaFilterAktif:
-                            _filterJenis != null ||
-                            _filterDompet != 'Semua' ||
-                            _filterKategori != 'Semua' ||
-                            _kataKunci.isNotEmpty ||
-                            _rentangKustom != null,
+                        hasActiveFilter:
+                            _typeFilter != null ||
+                            _walletFilter != 'Semua' ||
+                            _categoryFilter != 'Semua' ||
+                            _query.isNotEmpty ||
+                            _customRange != null,
                         onResetPressed: () {
                           HapticFeedback.selectionClick();
                           setState(() {
-                            _filterJenis = null;
-                            _filterDompet = 'Semua';
-                            _filterKategori = 'Semua';
-                            _kataKunci = '';
-                            _cariC.clear();
-                            _modeCari = false;
-                            _rentangKustom = null;
+                            _typeFilter = null;
+                            _walletFilter = 'Semua';
+                            _categoryFilter = 'Semua';
+                            _query = '';
+                            _searchController.clear();
+                            _searchMode = false;
+                            _customRange = null;
                           });
                         },
                       ),
                     ),
                   )
                 else ...[
-                  for (final grup in grupTanggal) ...[
+                  for (final group in dateGroups) ...[
                     SliverPersistentHeader(
                       pinned: true,
-                      delegate: StickyHeaderTanggalDelegate(
-                        tanggal: grup.key,
-                        transaksiHarian: grup.value,
+                      delegate: StickyDateHeaderDelegate(
+                        date: group.key,
+                        dailyTransactions: group.value,
                         padHorizontal: padH,
-                        tersembunyi: _nominalTersembunyi,
-                        warnaLatar: cs.surface,
+                        hidden: _amountsHidden,
+                        backgroundColor: cs.surface,
                       ),
                     ),
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(padH, 4, padH, 12),
                       sliver: SliverList.separated(
-                        itemCount: grup.value.length,
+                        itemCount: group.value.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, index) {
-                          final item = grup.value[index];
+                          final item = group.value[index];
                           return HistoryItemCard(
                             item: item,
-                            tersembunyi: _nominalTersembunyi,
+                            hidden: _amountsHidden,
                             onTap: () => showTransactionDetailSheet(
                               context,
                               item: item,
-                              onSimpan: (baru) {
+                              onSave: (updated) {
                                 setState(() {
-                                  final i = _semuaTransaksi.indexWhere(
+                                  final i = _allTransactions.indexWhere(
                                     (e) => e.id == item.id,
                                   );
-                                  if (i != -1) _semuaTransaksi[i] = baru;
+                                  if (i != -1) _allTransactions[i] = updated;
                                 });
                                 _snack('Perubahan transaksi disimpan.');
                               },
-                              onHapus: () => _hapus(item),
+                              onDelete: () => _delete(item),
                             ),
-                            onDuplikat: () => _duplikat(item),
-                            onHapus: () => _hapus(item),
+                            onDuplicate: () => _duplicate(item),
+                            onDelete: () => _delete(item),
                           );
                         },
                       ),
@@ -573,11 +574,11 @@ class _HistoryScreenState extends State<HistoryScreen>
       },
     );
 
-    if (dalamTabShell) return konten;
+    if (insideTabShell) return content;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: Scaffold(body: SafeArea(bottom: false, child: konten)),
+      child: Scaffold(body: SafeArea(bottom: false, child: content)),
     );
   }
 }

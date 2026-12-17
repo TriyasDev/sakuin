@@ -1,177 +1,179 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Kurva standar bergaya Apple (iOS fluid deceleration).
-const kurvaApple = Cubic(0.22, 1.0, 0.36, 1.0);
+const appleCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
 /// Durasi & kurva BERSAMA untuk saklar Sign In/Create Account, teks lift,
 /// dan transisi lingkaran ganti tema, supaya semuanya terasa satu irama.
 /// Ubah di sini saja kalau ingin lebih cepat/lambat.
-const durasiTransisi = Duration(milliseconds: 820);
-const kurvaTransisi = Curves.easeInOutCubic;
+const transitionDuration = Duration(milliseconds: 820);
+const transitionCurve = Curves.easeInOutCubic;
 
 /// Simulasi pegas khas iOS untuk gerakan yang organik tanpa memantul berlebihan.
-final pegasApple = SpringDescription.withDampingRatio(
+final appleSpring = SpringDescription.withDampingRatio(
   mass: 1.0,
   stiffness: 380.0,
   ratio: 0.92,
 );
 
 /// Kumpulan warna untuk satu mode (terang atau gelap).
-class WarnaMode {
-  final Color aksen;
-  final Color diAksen;
-  final Color latar;
-  final Color permukaan;
-  final Color teks;
-  final Color teksRedup;
-  final Color salah;
+class ModeColors {
+  final Color accent;
+  final Color onAccent;
+  final Color background;
+  final Color panel;
+  final Color text;
+  final Color textMuted;
+  final Color error;
 
-  const WarnaMode({
-    required this.aksen,
-    required this.diAksen,
-    required this.latar,
-    required this.permukaan,
-    required this.teks,
-    required this.teksRedup,
-    required this.salah,
+  const ModeColors({
+    required this.accent,
+    required this.onAccent,
+    required this.background,
+    required this.panel,
+    required this.text,
+    required this.textMuted,
+    required this.error,
   });
 }
 
 /// Satu tema = palet mode terang + palet mode gelap.
-class TemaSaku {
+class SakuTheme {
   final String id;
-  final String nama;
-  final WarnaMode terang;
-  final WarnaMode gelap;
+  final String name;
+  final ModeColors lightColors;
+  final ModeColors darkColors;
   final bool premium;
 
-  const TemaSaku({
+  const SakuTheme({
     required this.id,
-    required this.nama,
-    required this.terang,
-    required this.gelap,
+    required this.name,
+    required this.lightColors,
+    required this.darkColors,
     this.premium = false,
   });
 }
 
 /// Tema gratis: Flutter Blue.
-const temaBawaan = TemaSaku(
+const defaultTheme = SakuTheme(
   id: 'flutter-blue',
-  nama: 'Flutter Blue',
-  terang: WarnaMode(
-    aksen: Color(0xFF0175C2),
-    diAksen: Color(0xFFFFFFFF),
-    latar: Color(0xFFF8FAFC),
-    permukaan: Color(0xFFEFF4F9),
-    teks: Color(0xFF0F172A),
-    teksRedup: Color(0xFF64748B),
-    salah: Color(0xFFDC2626),
+  name: 'Flutter Blue',
+  lightColors: ModeColors(
+    accent: Color(0xFF0175C2),
+    onAccent: Color(0xFFFFFFFF),
+    background: Color(0xFFF8FAFC),
+    panel: Color(0xFFEFF4F9),
+    text: Color(0xFF0F172A),
+    textMuted: Color(0xFF64748B),
+    error: Color(0xFFDC2626),
   ),
-  gelap: WarnaMode(
-    aksen: Color(0xFF38BDF8),
-    diAksen: Color(0xFF0B1120),
-    latar: Color(0xFF0B1120),
-    permukaan: Color(0xFF162032),
-    teks: Color(0xFFF1F5F9),
-    teksRedup: Color(0xFF94A3B8),
-    salah: Color(0xFFF87171),
+  darkColors: ModeColors(
+    accent: Color(0xFF38BDF8),
+    onAccent: Color(0xFF0B1120),
+    background: Color(0xFF0B1120),
+    panel: Color(0xFF162032),
+    text: Color(0xFFF1F5F9),
+    textMuted: Color(0xFF94A3B8),
+    error: Color(0xFFF87171),
   ),
 );
 
-final temaAktif = ValueNotifier<TemaSaku>(temaBawaan);
-final pengaturMode = ValueNotifier<ThemeMode>(ThemeMode.system);
+final activeTheme = ValueNotifier<SakuTheme>(defaultTheme);
+final themeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
 
-final Map<String, ThemeData> _cacheTema = {};
+final Map<String, ThemeData> _themeCache = {};
 
-ThemeData buatTema(Brightness kecerahan, TemaSaku tema) {
-  final kunci = '${tema.id}_${kecerahan.name}';
-  return _cacheTema.putIfAbsent(kunci, () => _rakitTema(kecerahan, tema));
+ThemeData buildTheme(Brightness brightness, SakuTheme theme) {
+  final cacheKey = '${theme.id}_${brightness.name}';
+  return _themeCache.putIfAbsent(
+    cacheKey,
+    () => _assembleTheme(brightness, theme),
+  );
 }
 
-ThemeData _rakitTema(Brightness kecerahan, TemaSaku tema) {
-  final w = kecerahan == Brightness.dark ? tema.gelap : tema.terang;
-  final garis = Color.lerp(w.permukaan, w.teksRedup, 0.22)!;
+ThemeData _assembleTheme(Brightness brightness, SakuTheme theme) {
+  final w = brightness == Brightness.dark
+      ? theme.darkColors
+      : theme.lightColors;
+  final line = Color.lerp(w.panel, w.textMuted, 0.22)!;
 
-  final skema = ColorScheme(
-    brightness: kecerahan,
-    primary: w.aksen,
-    onPrimary: w.diAksen,
-    secondary: w.aksen,
-    onSecondary: w.diAksen,
-    error: w.salah,
+  final scheme = ColorScheme(
+    brightness: brightness,
+    primary: w.accent,
+    onPrimary: w.onAccent,
+    secondary: w.accent,
+    onSecondary: w.onAccent,
+    error: w.error,
     onError: Colors.white,
-    surface: w.latar,
-    onSurface: w.teks,
-    onSurfaceVariant: w.teksRedup,
-    outline: garis,
-    outlineVariant: garis,
-    surfaceContainerLow: w.permukaan,
+    surface: w.background,
+    onSurface: w.text,
+    onSurfaceVariant: w.textMuted,
+    outline: line,
+    outlineVariant: line,
+    surfaceContainerLow: w.panel,
   );
 
-  OutlineInputBorder bingkai(Color warna, [double tebal = 1]) =>
+  OutlineInputBorder outlined(Color color, [double thickness = 1]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: warna, width: tebal),
+        borderSide: BorderSide(color: color, width: thickness),
       );
-  final tanpaGaris = OutlineInputBorder(
+  final noBorder = OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
     borderSide: BorderSide.none,
   );
 
-  final bentuk = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
-  );
-  const teksTombol = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  const buttonTextStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
 
   return ThemeData(
     useMaterial3: true,
-    brightness: kecerahan,
-    colorScheme: skema,
-    scaffoldBackgroundColor: w.latar,
-    dividerTheme: DividerThemeData(color: garis, thickness: 1, space: 1),
+    brightness: brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: w.background,
+    dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
-      fillColor: w.permukaan,
+      fillColor: w.panel,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      hintStyle: TextStyle(color: w.teksRedup, fontSize: 15),
-      suffixIconColor: w.teksRedup,
-      border: tanpaGaris,
-      enabledBorder: tanpaGaris,
-      focusedBorder: bingkai(w.aksen, 1.5),
-      errorBorder: bingkai(w.salah),
-      focusedErrorBorder: bingkai(w.salah, 1.5),
+      hintStyle: TextStyle(color: w.textMuted, fontSize: 15),
+      suffixIconColor: w.textMuted,
+      border: noBorder,
+      enabledBorder: noBorder,
+      focusedBorder: outlined(w.accent, 1.5),
+      errorBorder: outlined(w.error),
+      focusedErrorBorder: outlined(w.error, 1.5),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: w.aksen,
-        foregroundColor: w.diAksen,
-        disabledBackgroundColor: w.aksen.withValues(alpha: 0.7),
-        disabledForegroundColor: w.diAksen,
+        backgroundColor: w.accent,
+        foregroundColor: w.onAccent,
+        disabledBackgroundColor: w.accent.withValues(alpha: 0.7),
+        disabledForegroundColor: w.onAccent,
         minimumSize: const Size.fromHeight(50),
-        shape: bentuk,
-        textStyle: teksTombol,
+        shape: shape,
+        textStyle: buttonTextStyle,
         elevation: 0,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: w.teks,
-        disabledForegroundColor: w.teksRedup,
+        foregroundColor: w.text,
+        disabledForegroundColor: w.textMuted,
         minimumSize: const Size.fromHeight(50),
-        side: BorderSide(color: garis),
-        shape: bentuk,
-        textStyle: teksTombol,
+        side: BorderSide(color: line),
+        shape: shape,
+        textStyle: buttonTextStyle,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: w.aksen,
+        foregroundColor: w.accent,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -182,101 +184,102 @@ ThemeData _rakitTema(Brightness kecerahan, TemaSaku tema) {
 }
 
 /// Transisi tema Circular Reveal ringan (120Hz-ready) menggunakan ClipOval tunggal.
-class PengungkapTema extends StatefulWidget {
+class ThemeReveal extends StatefulWidget {
   final Widget child;
-  const PengungkapTema({super.key, required this.child});
+  const ThemeReveal({super.key, required this.child});
 
-  static PengungkapTemaState? of(BuildContext context) =>
-      context.findAncestorStateOfType<PengungkapTemaState>();
+  static ThemeRevealState? of(BuildContext context) =>
+      context.findAncestorStateOfType<ThemeRevealState>();
 
   @override
-  State<PengungkapTema> createState() => PengungkapTemaState();
+  State<ThemeReveal> createState() => ThemeRevealState();
 }
 
-class PengungkapTemaState extends State<PengungkapTema>
+class ThemeRevealState extends State<ThemeReveal>
     with SingleTickerProviderStateMixin {
-  static const _durasi = durasiTransisi;
+  static const _duration = transitionDuration;
 
-  final GlobalKey _batasKey = GlobalKey();
+  final GlobalKey _boundaryKey = GlobalKey();
   late final AnimationController _ctrl;
-  late final Animation<double> _kurva;
+  late final Animation<double> _curve;
 
-  ui.Image? _tangkapanLama;
-  Offset _pusat = Offset.zero;
-  double _radiusMaks = 0;
+  ui.Image? _oldCapture;
+  Offset _center = Offset.zero;
+  double _maxRadius = 0;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: _durasi);
-    _kurva = CurvedAnimation(parent: _ctrl, curve: kurvaTransisi);
+    _ctrl = AnimationController(vsync: this, duration: _duration);
+    _curve = CurvedAnimation(parent: _ctrl, curve: transitionCurve);
     _ctrl.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
-        _bersihkanGambar();
+        _disposeCapture();
         if (mounted) setState(() {});
       }
     });
   }
 
-  void _bersihkanGambar() {
-    _tangkapanLama?.dispose();
-    _tangkapanLama = null;
+  void _disposeCapture() {
+    _oldCapture?.dispose();
+    _oldCapture = null;
   }
 
   @override
   void dispose() {
-    _bersihkanGambar();
+    _disposeCapture();
     _ctrl.dispose();
     super.dispose();
   }
 
-  Future<void> gantiModeDenganLingkaran({
-    required ThemeMode modeBaru,
-    required Offset titikAsal,
+  Future<void> switchModeWithCircle({
+    required ThemeMode newMode,
+    required Offset origin,
   }) async {
     if (_ctrl.isAnimating) return;
 
     final boundary =
-        _batasKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+        _boundaryKey.currentContext?.findRenderObject()
+            as RenderRepaintBoundary?;
     if (boundary == null || !mounted) {
-      pengaturMode.value = modeBaru;
+      themeModeNotifier.value = newMode;
       return;
     }
 
-    final ukuran = boundary.size;
-    final dx = math.max(titikAsal.dx, ukuran.width - titikAsal.dx);
-    final dy = math.max(titikAsal.dy, ukuran.height - titikAsal.dy);
-    final radiusAkhir = math.sqrt(dx * dx + dy * dy);
+    final size = boundary.size;
+    final dx = math.max(origin.dx, size.width - origin.dx);
+    final dy = math.max(origin.dy, size.height - origin.dy);
+    final finalRadius = math.sqrt(dx * dx + dy * dy);
 
     try {
       final dpr = math.min(View.of(context).devicePixelRatio, 2.0);
-      final gambar = await boundary.toImage(pixelRatio: dpr);
+      final image = await boundary.toImage(pixelRatio: dpr);
       if (!mounted) {
-        gambar.dispose();
+        image.dispose();
         return;
       }
 
-      _bersihkanGambar();
+      _disposeCapture();
       setState(() {
-        _tangkapanLama = gambar;
-        _pusat = titikAsal;
-        _radiusMaks = radiusAkhir;
+        _oldCapture = image;
+        _center = origin;
+        _maxRadius = finalRadius;
       });
 
-      pengaturMode.value = modeBaru;
-      _ctrl.duration = _durasi;
+      themeModeNotifier.value = newMode;
+      _ctrl.duration = _duration;
       _ctrl.forward(from: 0);
     } catch (_) {
-      pengaturMode.value = modeBaru;
+      themeModeNotifier.value = newMode;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final temaBaru = RepaintBoundary(key: _batasKey, child: widget.child);
+    final newTheme = RepaintBoundary(key: _boundaryKey, child: widget.child);
 
-    if (_tangkapanLama == null) {
-      return temaBaru;
+    if (_oldCapture == null) {
+      return newTheme;
     }
 
     return Stack(
@@ -284,75 +287,72 @@ class PengungkapTemaState extends State<PengungkapTema>
       children: [
         // Lapisan bawah: snapshot tema lama yang statis (zero-cost)
         IgnorePointer(
-          child: RawImage(image: _tangkapanLama, fit: BoxFit.fill),
+          child: RawImage(image: _oldCapture, fit: BoxFit.fill),
         ),
         // Lapisan atas: tema baru diungkap via ClipOval tunggal (hardware-accelerated)
         AnimatedBuilder(
-          animation: _kurva,
+          animation: _curve,
           builder: (context, child) {
             return ClipOval(
-              clipper: _KlipLingkaranMulus(
-                pusat: _pusat,
-                radius: _radiusMaks * _kurva.value,
+              clipper: _SmoothCircleClipper(
+                center: _center,
+                radius: _maxRadius * _curve.value,
               ),
               child: child,
             );
           },
-          child: temaBaru,
+          child: newTheme,
         ),
       ],
     );
   }
 }
 
-class _KlipLingkaranMulus extends CustomClipper<Rect> {
-  final Offset pusat;
+class _SmoothCircleClipper extends CustomClipper<Rect> {
+  final Offset center;
   final double radius;
 
-  const _KlipLingkaranMulus({required this.pusat, required this.radius});
+  const _SmoothCircleClipper({required this.center, required this.radius});
 
   @override
-  Rect getClip(Size size) => Rect.fromCircle(center: pusat, radius: radius);
+  Rect getClip(Size size) => Rect.fromCircle(center: center, radius: radius);
 
   @override
-  bool shouldReclip(_KlipLingkaranMulus oldClipper) =>
-      oldClipper.radius != radius || oldClipper.pusat != pusat;
+  bool shouldReclip(_SmoothCircleClipper oldClipper) =>
+      oldClipper.radius != radius || oldClipper.center != center;
 }
 
 /// Tombol ikon polos dengan transisi rotasi + skala presisi ala iOS.
-class TombolModeTema extends StatelessWidget {
-  const TombolModeTema({super.key});
+class ThemeModeButton extends StatelessWidget {
+  const ThemeModeButton({super.key});
 
-  void _tekan(BuildContext context, bool gelap) {
-    final modeBaru = gelap ? ThemeMode.light : ThemeMode.dark;
+  void _onPress(BuildContext context, bool isDark) {
+    final newMode = isDark ? ThemeMode.light : ThemeMode.dark;
     final box = context.findRenderObject() as RenderBox?;
     if (box != null) {
-      final pusatTombol = box.localToGlobal(box.size.center(Offset.zero));
-      final pengungkap = PengungkapTema.of(context);
-      if (pengungkap != null) {
-        pengungkap.gantiModeDenganLingkaran(
-          modeBaru: modeBaru,
-          titikAsal: pusatTombol,
-        );
+      final buttonCenter = box.localToGlobal(box.size.center(Offset.zero));
+      final reveal = ThemeReveal.of(context);
+      if (reveal != null) {
+        reveal.switchModeWithCircle(newMode: newMode, origin: buttonCenter);
         return;
       }
     }
-    pengaturMode.value = modeBaru;
+    themeModeNotifier.value = newMode;
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final gelap = Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return IconButton(
-      tooltip: gelap ? 'Ubah ke mode terang' : 'Ubah ke mode gelap',
+      tooltip: isDark ? 'Ubah ke mode terang' : 'Ubah ke mode gelap',
       color: cs.onSurfaceVariant,
-      onPressed: () => _tekan(context, gelap),
+      onPressed: () => _onPress(context, isDark),
       icon: AnimatedSwitcher(
-        duration: durasiTransisi,
-        switchInCurve: kurvaTransisi,
-        switchOutCurve: kurvaTransisi,
+        duration: transitionDuration,
+        switchInCurve: transitionCurve,
+        switchOutCurve: transitionCurve,
         transitionBuilder: (child, anim) => RotationTransition(
           turns: Tween(begin: 0.85, end: 1.0).animate(anim),
           child: FadeTransition(
@@ -365,8 +365,8 @@ class TombolModeTema extends StatelessWidget {
         ),
         child: Icon(
           // Mode gelap -> ikon bulan, Mode terang -> ikon matahari
-          gelap ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-          key: ValueKey(gelap),
+          isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+          key: ValueKey(isDark),
         ),
       ),
     );

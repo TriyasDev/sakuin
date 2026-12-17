@@ -2,13 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../features/auth/screens/login_screen.dart';
+import '../../auth/screens/login_screen.dart';
+
 
 class ProfileScreen extends StatefulWidget {
   final String? email;
-  final String? namaPengguna;
-  final String labelBadge;
-  final String versiAplikasi;
+  final String? userName;
+  final String badgeLabel;
+  final String appVersion;
   final VoidCallback? onEditProfilePressed;
   final VoidCallback? onLogoutPressed;
   final VoidCallback? onNotificationPressed;
@@ -20,9 +21,9 @@ class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     this.email,
-    this.namaPengguna,
-    this.labelBadge = 'Pengguna Personal',
-    this.versiAplikasi = '1.2.0',
+    this.userName,
+    this.badgeLabel = 'Pengguna Personal',
+    this.appVersion = '1.2.0',
     this.onEditProfilePressed,
     this.onLogoutPressed,
     this.onNotificationPressed,
@@ -40,19 +41,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // State lokal biometrik dikelola langsung di dalam ProfileScreen
   bool _biometricEnabled = false;
 
-  String get _emailTampil {
+  String get _displayEmail {
     final e = widget.email?.trim() ?? '';
     return e.isEmpty ? 'budi@email.com' : e;
   }
 
-  String get _namaTampil {
-    final eksplisit = widget.namaPengguna?.trim() ?? '';
-    if (eksplisit.isNotEmpty) return eksplisit;
+  String get _displayName {
+    final explicit = widget.userName?.trim() ?? '';
+    if (explicit.isNotEmpty) return explicit;
 
-    final bagian = _emailTampil.split('@').first.trim();
-    if (bagian.isEmpty) return 'Budi';
-    final kataPertama = bagian.split(RegExp(r'[._-]')).first;
-    return kataPertama[0].toUpperCase() + kataPertama.substring(1);
+    final namePart = _displayEmail.split('@').first.trim();
+    if (namePart.isEmpty) return 'Budi';
+    final firstWord = namePart.split(RegExp(r'[._-]')).first;
+    return firstWord[0].toUpperCase() + firstWord.substring(1);
   }
 
   void _handleLogout() {
@@ -66,13 +67,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _infoSementara(String fitur) {
+  void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('Halaman $fitur sedang disiapkan.'),
+          content: Text('Halaman $feature sedang disiapkan.'),
         ),
       );
   }
@@ -85,11 +86,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     // Deteksi otomatis: apakah ProfileScreen dirender di dalam Scaffold (tab HomeScreen)
     // atau berdiri sendiri sebagai halaman penuh (Navigator.push).
-    final dalamTabShell = Scaffold.maybeOf(context) != null;
+    final insideTabShell = Scaffold.maybeOf(context) != null;
     final bottomPadding =
-        MediaQuery.paddingOf(context).bottom + (dalamTabShell ? 112 : 28);
+        MediaQuery.paddingOf(context).bottom + (insideTabShell ? 112 : 28);
 
-    final kontenUtama = LayoutBuilder(
+    final mainContent = LayoutBuilder(
       builder: (context, constraints) {
         final padH = constraints.maxWidth < 360 ? 16.0 : 20.0;
 
@@ -104,74 +105,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _HeaderProfil(
-                    tampilkanTombolKembali:
-                        !dalamTabShell && Navigator.canPop(context),
-                    onNotificationPressed:
-                        widget.onNotificationPressed ??
-                        () => _infoSementara('Notifikasi'),
+                  _ProfileHeader(
+                    showBackButton: !insideTabShell && Navigator.canPop(context),
+                    onNotificationPressed: widget.onNotificationPressed ??
+                        () => _showComingSoon('Notifikasi'),
                   ),
                   const SizedBox(height: 18),
-                  _KartuAkun(
-                    namaPengguna: _namaTampil,
-                    email: _emailTampil,
-                    labelBadge: widget.labelBadge,
-                    onEditProfilePressed:
-                        widget.onEditProfilePressed ??
-                        () => _infoSementara('Edit Profil'),
+                  _AccountCard(
+                    userName: _displayName,
+                    email: _displayEmail,
+                    badgeLabel: widget.badgeLabel,
+                    onEditProfilePressed: widget.onEditProfilePressed ??
+                        () => _showComingSoon('Edit Profil'),
                   ),
                   const SizedBox(height: 16),
-                  _KartuGrupMenu(
-                    judulGrup: 'Keuangan & Data',
+                  _MenuGroupCard(
+                    groupTitle: 'Keuangan & Data',
                     items: [
-                      _ItemMenuProfil(
-                        ikon: Icons.sell_outlined,
-                        judul: 'Kategori Transaksi',
-                        subJudul: 'Kelola kategori pemasukan & pengeluaran',
-                        onTap:
-                            widget.onCategoriesPressed ??
-                            () => _infoSementara('Kategori Transaksi'),
+                      _ProfileMenuItem(
+                        icon: Icons.sell_outlined,
+                        title: 'Kategori Transaksi',
+                        subtitle: 'Kelola kategori pemasukan & pengeluaran',
+                        onTap: widget.onCategoriesPressed ??
+                            () => _showComingSoon('Kategori Transaksi'),
                       ),
-                      _ItemMenuProfil(
-                        ikon: Icons.track_changes_outlined,
-                        judul: 'Target Anggaran',
-                        subJudul: 'Atur batas pengeluaran bulanan',
-                        onTap:
-                            widget.onBudgetTargetPressed ??
-                            () => _infoSementara('Target Anggaran'),
+                      _ProfileMenuItem(
+                        icon: Icons.track_changes_outlined,
+                        title: 'Target Anggaran',
+                        subtitle: 'Atur batas pengeluaran bulanan',
+                        onTap: widget.onBudgetTargetPressed ??
+                            () => _showComingSoon('Target Anggaran'),
                       ),
-                      _ItemMenuProfil(
-                        ikon: Icons.description_outlined,
-                        judul: 'Impor & Ekspor Data',
-                        subJudul: 'Unggah CSV, PDF, TXT atau unduh laporan',
-                        onTap:
-                            widget.onImportExportPressed ??
-                            () => _infoSementara('Impor & Ekspor Data'),
+                      _ProfileMenuItem(
+                        icon: Icons.description_outlined,
+                        title: 'Impor & Ekspor Data',
+                        subtitle: 'Unggah CSV, PDF, TXT atau unduh laporan',
+                        onTap: widget.onImportExportPressed ??
+                            () => _showComingSoon('Impor & Ekspor Data'),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   ValueListenableBuilder<ThemeMode>(
-                    valueListenable: pengaturMode,
-                    builder: (context, modeSaatIni, _) {
-                      return _KartuGrupMenu(
-                        judulGrup: 'Preferensi & Aplikasi',
+                    valueListenable: themeModeNotifier,
+                    builder: (context, currentMode, _) {
+                      return _MenuGroupCard(
+                        groupTitle: 'Preferensi & Aplikasi',
                         items: [
-                          _ItemMenuProfil(
-                            ikon: Icons.palette_outlined,
-                            judul: 'Tema Tampilan',
-                            subJudul: 'Pilih mode terang, gelap, atau sistem',
-                            trailing: _DropdownModeTema(
-                              themeMode: modeSaatIni,
-                              onChanged: (modeBaru) {
-                                pengaturMode.value = modeBaru;
+                          _ProfileMenuItem(
+                            icon: Icons.palette_outlined,
+                            title: 'Tema Tampilan',
+                            subtitle: 'Pilih mode terang, gelap, atau sistem',
+                            trailing: _ThemeModeDropdown(
+                              themeMode: currentMode,
+                              onChanged: (newMode) {
+                                themeModeNotifier.value = newMode;
                               },
                             ),
                           ),
-                          _ItemMenuProfil(
-                            ikon: Icons.fingerprint_rounded,
-                            judul: 'Kunci Sidik Jari',
-                            subJudul: 'Amankan data dengan biometrik',
+                          _ProfileMenuItem(
+                            icon: Icons.fingerprint_rounded,
+                            title: 'Kunci Sidik Jari',
+                            subtitle: 'Amankan data dengan biometrik',
                             onTap: () {
                               HapticFeedback.selectionClick();
                               setState(
@@ -181,20 +176,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             trailing: Switch.adaptive(
                               value: _biometricEnabled,
                               activeTrackColor: cs.primary,
-                              onChanged: (nilai) {
+                              onChanged: (value) {
                                 HapticFeedback.selectionClick();
-                                setState(() => _biometricEnabled = nilai);
+                                setState(() => _biometricEnabled = value);
                               },
                             ),
                           ),
-                          _ItemMenuProfil(
-                            ikon: Icons.help_outline_rounded,
-                            judul: 'Tentang & Bantuan',
-                            subJudul:
-                                'Pusat bantuan dan versi aplikasi ${widget.versiAplikasi}',
-                            onTap:
-                                widget.onHelpPressed ??
-                                () => _infoSementara('Tentang & Bantuan'),
+                          _ProfileMenuItem(
+                            icon: Icons.help_outline_rounded,
+                            title: 'Tentang & Bantuan',
+                            subtitle:
+                                'Pusat bantuan dan versi aplikasi ${widget.appVersion}',
+                            onTap: widget.onHelpPressed ??
+                                () => _showComingSoon('Tentang & Bantuan'),
                           ),
                         ],
                       );
@@ -215,11 +209,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           vertical: 10,
                         ),
                       ),
-                      icon: Icon(
-                        Icons.logout_rounded,
-                        size: 20,
-                        color: cs.error,
-                      ),
+                      icon: Icon(Icons.logout_rounded, size: 20, color: cs.error),
                       label: Text(
                         'Keluar',
                         style: tt.labelLarge?.copyWith(
@@ -238,26 +228,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     // Jika berada di dalam tab HomeScreen, kembalikan langsung konten body-nya
-    if (dalamTabShell) {
-      return kontenUtama;
+    if (insideTabShell) {
+      return mainContent;
     }
 
     // Jika dibuka standalone (Navigator.push), bungkus dengan Scaffold sendiri
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: Scaffold(body: SafeArea(bottom: false, child: kontenUtama)),
+      child: Scaffold(body: SafeArea(bottom: false, child: mainContent)),
     );
   }
 }
 
 // ───────────────────────── Bagian-bagian halaman ─────────────────────────
 
-class _HeaderProfil extends StatelessWidget {
-  final bool tampilkanTombolKembali;
+class _ProfileHeader extends StatelessWidget {
+  final bool showBackButton;
   final VoidCallback onNotificationPressed;
 
-  const _HeaderProfil({
-    required this.tampilkanTombolKembali,
+  const _ProfileHeader({
+    required this.showBackButton,
     required this.onNotificationPressed,
   });
 
@@ -267,7 +257,7 @@ class _HeaderProfil extends StatelessWidget {
 
     return Row(
       children: [
-        if (tampilkanTombolKembali)
+        if (showBackButton)
           IconButton(
             tooltip: 'Kembali',
             onPressed: () => Navigator.of(context).maybePop(),
@@ -299,23 +289,23 @@ class _HeaderProfil extends StatelessWidget {
   }
 }
 
-class _KartuAkun extends StatelessWidget {
-  final String namaPengguna;
+class _AccountCard extends StatelessWidget {
+  final String userName;
   final String email;
-  final String labelBadge;
+  final String badgeLabel;
   final VoidCallback onEditProfilePressed;
 
-  const _KartuAkun({
-    required this.namaPengguna,
+  const _AccountCard({
+    required this.userName,
     required this.email,
-    required this.labelBadge,
+    required this.badgeLabel,
     required this.onEditProfilePressed,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final inisial = namaPengguna.isEmpty ? '?' : namaPengguna[0].toUpperCase();
+    final initial = userName.isEmpty ? '?' : userName[0].toUpperCase();
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -334,7 +324,7 @@ class _KartuAkun extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Text(
-              inisial,
+              initial,
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
@@ -348,7 +338,7 @@ class _KartuAkun extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  namaPengguna,
+                  userName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -375,7 +365,7 @@ class _KartuAkun extends StatelessWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
-                    labelBadge,
+                    badgeLabel,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -400,11 +390,11 @@ class _KartuAkun extends StatelessWidget {
 }
 
 /// Judul grup + kartu berisi daftar menu yang dipisah garis tipis.
-class _KartuGrupMenu extends StatelessWidget {
-  final String judulGrup;
-  final List<_ItemMenuProfil> items;
+class _MenuGroupCard extends StatelessWidget {
+  final String groupTitle;
+  final List<_ProfileMenuItem> items;
 
-  const _KartuGrupMenu({required this.judulGrup, required this.items});
+  const _MenuGroupCard({required this.groupTitle, required this.items});
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +406,7 @@ class _KartuGrupMenu extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Text(
-            judulGrup,
+            groupTitle,
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -442,17 +432,17 @@ class _KartuGrupMenu extends StatelessWidget {
   }
 }
 
-class _ItemMenuProfil extends StatelessWidget {
-  final IconData ikon;
-  final String judul;
-  final String subJudul;
+class _ProfileMenuItem extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
   final VoidCallback? onTap;
   final Widget? trailing;
 
-  const _ItemMenuProfil({
-    required this.ikon,
-    required this.judul,
-    required this.subJudul,
+  const _ProfileMenuItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
     this.onTap,
     this.trailing,
   });
@@ -474,7 +464,7 @@ class _ItemMenuProfil extends StatelessWidget {
                 color: cs.surface,
                 shape: BoxShape.circle,
               ),
-              child: Icon(ikon, size: 18, color: cs.onSurfaceVariant),
+              child: Icon(icon, size: 18, color: cs.onSurfaceVariant),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -482,7 +472,7 @@ class _ItemMenuProfil extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    judul,
+                    title,
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
@@ -491,7 +481,7 @@ class _ItemMenuProfil extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    subJudul,
+                    subtitle,
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.3,
@@ -519,11 +509,11 @@ class _ItemMenuProfil extends StatelessWidget {
 
 /// Pilihan Sistem / Terang / Gelap. Saat mode terang/gelap berubah,
 /// efek lingkaran dimulai dari posisi dropdown ini.
-class _DropdownModeTema extends StatelessWidget {
+class _ThemeModeDropdown extends StatelessWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onChanged;
 
-  const _DropdownModeTema({required this.themeMode, required this.onChanged});
+  const _ThemeModeDropdown({required this.themeMode, required this.onChanged});
 
   static const _label = {
     ThemeMode.system: 'Sistem',
@@ -531,17 +521,17 @@ class _DropdownModeTema extends StatelessWidget {
     ThemeMode.dark: 'Gelap',
   };
 
-  void _pilih(BuildContext context, ThemeMode? baru) {
-    if (baru == null || baru == themeMode) return;
-    final kotak = context.findRenderObject() as RenderBox?;
-    final pengungkap = PengungkapTema.of(context);
-    if (kotak != null && pengungkap != null) {
-      pengungkap.gantiModeDenganLingkaran(
-        modeBaru: baru,
-        titikAsal: kotak.localToGlobal(kotak.size.center(Offset.zero)),
+  void _select(BuildContext context, ThemeMode? updated) {
+    if (updated == null || updated == themeMode) return;
+    final box = context.findRenderObject() as RenderBox?;
+    final reveal = ThemeReveal.of(context);
+    if (box != null && reveal != null) {
+      reveal.switchModeWithCircle(
+        newMode: updated,
+        origin: box.localToGlobal(box.size.center(Offset.zero)),
       );
     } else {
-      onChanged(baru);
+      onChanged(updated);
     }
   }
 
@@ -565,7 +555,7 @@ class _DropdownModeTema extends StatelessWidget {
           fontWeight: FontWeight.w600,
           color: cs.primary,
         ),
-        onChanged: (m) => _pilih(context, m),
+        onChanged: (m) => _select(context, m),
         items: [
           for (final m in ThemeMode.values)
             DropdownMenuItem(value: m, child: Text(_label[m]!)),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 
+
 /// Data satu tab di [NavBottom].
 class NavBottomItem {
   final IconData icon; // tidak aktif (outlined)
@@ -83,8 +84,8 @@ class NavBottom extends StatelessWidget {
                     return Stack(
                       children: [
                         AnimatedPositioned(
-                          duration: durasiTransisi,
-                          curve: kurvaTransisi,
+                          duration: transitionDuration,
+                          curve: transitionCurve,
                           left: _slotOf(currentIndex) * slotWidth,
                           width: slotWidth,
                           top: 0,
@@ -164,8 +165,8 @@ class _TabButton extends StatelessWidget {
         onTap: onTap,
         child: TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: active ? cs.primary : cs.onSurfaceVariant),
-          duration: durasiTransisi,
-          curve: kurvaTransisi,
+          duration: transitionDuration,
+          curve: transitionCurve,
           builder: (context, color, _) => Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

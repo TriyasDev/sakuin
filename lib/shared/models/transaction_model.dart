@@ -1,101 +1,101 @@
 import 'package:material_ui/material_ui.dart';
 
-enum JenisTransaksi { pemasukan, pengeluaran, transfer }
+enum TransactionType { income, expense, transfer }
 
-class TransaksiItem {
+class TransactionItem {
   final String id;
-  final String judul;
-  final String catatan;
-  final String kategori;
-  final String dompet;
-  final IconData ikon;
-  final int nominal;
-  final JenisTransaksi jenis;
-  final DateTime waktu;
+  final String title;
+  final String note;
+  final String category;
+  final String wallet;
+  final IconData icon;
+  final int amount;
+  final TransactionType type;
+  final DateTime time;
 
-  const TransaksiItem({
+  const TransactionItem({
     required this.id,
-    required this.judul,
-    this.catatan = '',
-    required this.kategori,
-    this.dompet = 'Utama',
-    required this.ikon,
-    required this.nominal,
-    required this.jenis,
-    required this.waktu,
+    required this.title,
+    this.note = '',
+    required this.category,
+    this.wallet = 'Utama',
+    required this.icon,
+    required this.amount,
+    required this.type,
+    required this.time,
   });
 
-  TransaksiItem copyWith({
+  TransactionItem copyWith({
     String? id,
-    String? judul,
-    String? catatan,
-    String? kategori,
-    String? dompet,
-    IconData? ikon,
-    int? nominal,
-    JenisTransaksi? jenis,
-    DateTime? waktu,
+    String? title,
+    String? note,
+    String? category,
+    String? wallet,
+    IconData? icon,
+    int? amount,
+    TransactionType? type,
+    DateTime? time,
   }) {
-    return TransaksiItem(
+    return TransactionItem(
       id: id ?? this.id,
-      judul: judul ?? this.judul,
-      catatan: catatan ?? this.catatan,
-      kategori: kategori ?? this.kategori,
-      dompet: dompet ?? this.dompet,
-      ikon: ikon ?? this.ikon,
-      nominal: nominal ?? this.nominal,
-      jenis: jenis ?? this.jenis,
-      waktu: waktu ?? this.waktu,
+      title: title ?? this.title,
+      note: note ?? this.note,
+      category: category ?? this.category,
+      wallet: wallet ?? this.wallet,
+      icon: icon ?? this.icon,
+      amount: amount ?? this.amount,
+      type: type ?? this.type,
+      time: time ?? this.time,
     );
   }
 }
 
-class RingkasanKeuangan {
-  final String periodeLabel;
-  final int totalSaldo;
-  final int totalPemasukan;
-  final int totalPengeluaran;
-  final int batasAnggaran;
-  final int anggaranTerpakai;
+class FinanceSummary {
+  final String periodLabel;
+  final int totalBalance;
+  final int totalIncome;
+  final int totalExpense;
+  final int budgetLimit;
+  final int budgetUsed;
 
-  const RingkasanKeuangan({
-    required this.periodeLabel,
-    required this.totalSaldo,
-    required this.totalPemasukan,
-    required this.totalPengeluaran,
-    required this.batasAnggaran,
-    required this.anggaranTerpakai,
+  const FinanceSummary({
+    required this.periodLabel,
+    required this.totalBalance,
+    required this.totalIncome,
+    required this.totalExpense,
+    required this.budgetLimit,
+    required this.budgetUsed,
   });
 
-  int get sisaAnggaran =>
-      (batasAnggaran - anggaranTerpakai).clamp(0, batasAnggaran);
-  double get rasioAnggaran => batasAnggaran <= 0
+  int get budgetRemaining =>
+      (budgetLimit - budgetUsed).clamp(0, budgetLimit);
+  double get budgetRatio => budgetLimit <= 0
       ? 0.0
-      : (anggaranTerpakai / batasAnggaran).clamp(0.0, 1.0);
-  int get persenTerpakai => (rasioAnggaran * 100).round();
+      : (budgetUsed / budgetLimit).clamp(0.0, 1.0);
+  int get usedPercent => (budgetRatio * 100).round();
 }
 
 String formatRupiah(
-  int nilai, {
-  bool denganTanda = false,
-  bool positif = true,
+  int value, {
+  bool withSign = false,
+  bool positive = true,
 }) {
-  final absNilai = nilai.abs().toString();
+  final absValue = value.abs().toString();
   final buffer = StringBuffer();
-  for (var i = 0; i < absNilai.length; i++) {
-    final sisaDigit = absNilai.length - i;
-    if (i > 0 && sisaDigit % 3 == 0) buffer.write('.');
-    buffer.write(absNilai[i]);
+  for (var i = 0; i < absValue.length; i++) {
+    final remainingDigits = absValue.length - i;
+    if (i > 0 && remainingDigits % 3 == 0) buffer.write('.');
+    buffer.write(absValue[i]);
   }
-  final prefix = denganTanda ? (positif ? '+Rp ' : '-Rp ') : 'Rp ';
+  final prefix = withSign ? (positive ? '+Rp ' : '-Rp ') : 'Rp ';
   return '$prefix$buffer';
 }
 
-String formatRupiahRingkas(int nilai) {
-  final abs = nilai.abs();
+String formatRupiahCompact(int value) {
+  final abs = value.abs();
   if (abs >= 1000000) {
-    final jt = (abs / 1000000).toStringAsFixed(abs % 1000000 == 0 ? 0 : 1);
-    return 'Rp ${jt.replaceAll('.', ',')} jt';
+    final millions = (abs / 1000000).toStringAsFixed(abs % 1000000 == 0 ? 0 : 1);
+    return 'Rp ${millions.replaceAll('.', ',')} jt';
   }
   if (abs >= 1000) {
     return 'Rp ${(abs / 1000).round()} rb';

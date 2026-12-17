@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
 
+
 Future<void> showTransactionDetailSheet(
   BuildContext context, {
-  required TransaksiItem item,
-  required ValueChanged<TransaksiItem> onSimpan,
-  required VoidCallback onHapus,
+  required TransactionItem item,
+  required ValueChanged<TransactionItem> onSave,
+  required VoidCallback onDelete,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -20,21 +21,21 @@ Future<void> showTransactionDetailSheet(
     ),
     builder: (_) => _TransactionDetailSheet(
       item: item,
-      onSimpan: onSimpan,
-      onHapus: onHapus,
+      onSave: onSave,
+      onDelete: onDelete,
     ),
   );
 }
 
 class _TransactionDetailSheet extends StatefulWidget {
-  final TransaksiItem item;
-  final ValueChanged<TransaksiItem> onSimpan;
-  final VoidCallback onHapus;
+  final TransactionItem item;
+  final ValueChanged<TransactionItem> onSave;
+  final VoidCallback onDelete;
 
   const _TransactionDetailSheet({
     required this.item,
-    required this.onSimpan,
-    required this.onHapus,
+    required this.onSave,
+    required this.onDelete,
   });
 
   @override
@@ -43,52 +44,52 @@ class _TransactionDetailSheet extends StatefulWidget {
 }
 
 class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
-  late final TextEditingController _judulC;
-  late final TextEditingController _catatanC;
-  late final TextEditingController _nominalC;
-  late JenisTransaksi _jenis;
-  late String _dompet;
+  late final TextEditingController _titleController;
+  late final TextEditingController _noteController;
+  late final TextEditingController _amountController;
+  late TransactionType _type;
+  late String _wallet;
 
-  static const _opsiDompet = ['BCA', 'GoPay', 'Tunai', 'Mandiri', 'Utama'];
+  static const _walletOptions = ['BCA', 'GoPay', 'Tunai', 'Mandiri', 'Utama'];
 
   @override
   void initState() {
     super.initState();
-    _judulC = TextEditingController(text: widget.item.judul);
-    _catatanC = TextEditingController(text: widget.item.catatan);
-    _nominalC = TextEditingController(text: widget.item.nominal.toString());
-    _jenis = widget.item.jenis;
-    _dompet = _opsiDompet.contains(widget.item.dompet)
-        ? widget.item.dompet
-        : _opsiDompet.first;
+    _titleController = TextEditingController(text: widget.item.title);
+    _noteController = TextEditingController(text: widget.item.note);
+    _amountController = TextEditingController(text: widget.item.amount.toString());
+    _type = widget.item.type;
+    _wallet = _walletOptions.contains(widget.item.wallet)
+        ? widget.item.wallet
+        : _walletOptions.first;
   }
 
   @override
   void dispose() {
-    _judulC.clear();
-    _catatanC.clear();
-    _nominalC.clear();
-    _judulC.dispose();
-    _catatanC.dispose();
-    _nominalC.dispose();
+    _titleController.clear();
+    _noteController.clear();
+    _amountController.clear();
+    _titleController.dispose();
+    _noteController.dispose();
+    _amountController.dispose();
     super.dispose();
   }
 
-  void _simpan() {
-    final judulBaru = _judulC.text.trim();
-    final nominalBaru =
-        int.tryParse(_nominalC.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    if (judulBaru.isEmpty || nominalBaru <= 0) return;
+  void _saveChanges() {
+    final newTitle = _titleController.text.trim();
+    final newAmount =
+        int.tryParse(_amountController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    if (newTitle.isEmpty || newAmount <= 0) return;
 
-    final hasil = widget.item.copyWith(
-      judul: judulBaru,
-      catatan: _catatanC.text.trim(),
-      nominal: nominalBaru,
-      jenis: _jenis,
-      dompet: _dompet,
+    final result = widget.item.copyWith(
+      title: newTitle,
+      note: _noteController.text.trim(),
+      amount: newAmount,
+      type: _type,
+      wallet: _wallet,
     );
     Navigator.of(context).pop();
-    widget.onSimpan(hasil);
+    widget.onSave(result);
   }
 
   @override
@@ -124,34 +125,34 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
                   tooltip: 'Hapus transaksi',
                   onPressed: () {
                     Navigator.of(context).pop();
-                    widget.onHapus();
+                    widget.onDelete();
                   },
                   icon: Icon(Icons.delete_outline_rounded, color: cs.error),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            SegmentedButton<JenisTransaksi>(
+            SegmentedButton<TransactionType>(
               segments: const [
                 ButtonSegment(
-                  value: JenisTransaksi.pengeluaran,
+                  value: TransactionType.expense,
                   label: Text('Keluar'),
                 ),
                 ButtonSegment(
-                  value: JenisTransaksi.pemasukan,
+                  value: TransactionType.income,
                   label: Text('Masuk'),
                 ),
                 ButtonSegment(
-                  value: JenisTransaksi.transfer,
+                  value: TransactionType.transfer,
                   label: Text('Transfer'),
                 ),
               ],
-              selected: {_jenis},
-              onSelectionChanged: (s) => setState(() => _jenis = s.first),
+              selected: {_type},
+              onSelectionChanged: (s) => setState(() => _type = s.first),
             ),
             const SizedBox(height: 14),
             TextField(
-              controller: _nominalC,
+              controller: _amountController,
               keyboardType: TextInputType.number,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
@@ -164,14 +165,14 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _judulC,
+              controller: _titleController,
               textCapitalization: TextCapitalization.sentences,
               inputFormatters: [LengthLimitingTextInputFormatter(60)],
               decoration: const InputDecoration(labelText: 'Nama Transaksi'),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _catatanC,
+              controller: _noteController,
               textCapitalization: TextCapitalization.sentences,
               inputFormatters: [LengthLimitingTextInputFormatter(100)],
               decoration: const InputDecoration(
@@ -180,18 +181,18 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: _dompet,
+              initialValue: _wallet,
               decoration: const InputDecoration(labelText: 'Akun / Dompet'),
-              items: _opsiDompet
+              items: _walletOptions
                   .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                   .toList(),
               onChanged: (v) {
-                if (v != null) setState(() => _dompet = v);
+                if (v != null) setState(() => _wallet = v);
               },
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _simpan,
+              onPressed: _saveChanges,
               child: const Text('Simpan Perubahan'),
             ),
           ],

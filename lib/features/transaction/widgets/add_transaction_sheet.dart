@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/models/transaction_model.dart';
+
 
 // ─────────────────────────── Data ───────────────────────────
-
-enum TransactionType { expense, income }
 
 class TransactionCategory {
   final String id;
@@ -181,8 +181,8 @@ class AddTransactionSheet extends StatefulWidget {
 }
 
 class _AddTransactionSheetState extends State<AddTransactionSheet> {
-  final _amountC = TextEditingController();
-  final _noteC = TextEditingController();
+  final _amountController = TextEditingController();
+  final _noteController = TextEditingController();
 
   // Notifier kecil: mengetik / memilih kategori / ganti tipe hanya
   // membangun ulang widget yang memerlukannya, bukan seluruh sheet.
@@ -205,17 +205,17 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     _receipt = r;
     _savePhoto = true;
     if (r.amount != null) {
-      _amountC.text = formatThousands(r.amount!);
+      _amountController.text = formatThousands(r.amount!);
       _fromReceipt = true;
     }
   }
 
-  int get _amount => int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
+  int get _amount => int.tryParse(_amountController.text.replaceAll('.', '')) ?? 0;
 
   @override
   void dispose() {
-    _amountC.dispose();
-    _noteC.dispose();
+    _amountController.dispose();
+    _noteController.dispose();
     _type.dispose();
     _category.dispose();
     super.dispose();
@@ -267,7 +267,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final draft = TransactionDraft(
       type: _type.value,
       amount: _amount,
-      note: _noteC.text.trim(),
+      note: _noteController.text.trim(),
       category: _category.value!,
       timestamp: _time,
       fromReceipt: _fromReceipt,
@@ -312,7 +312,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   const SizedBox(height: 8),
 
                   _AmountField(
-                    controller: _amountC,
+                    controller: _amountController,
                     onUserEdit: () {
                       if (_fromReceipt) setState(() => _fromReceipt = false);
                     },
@@ -346,7 +346,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
                   // Catatan: satu-satunya kolom berbingkai.
                   TextField(
-                    controller: _noteC,
+                    controller: _noteController,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.done,
                     maxLength: 100,
@@ -406,7 +406,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             child: SizedBox(
               width: double.infinity,
               child: ListenableBuilder(
-                listenable: Listenable.merge([_amountC, _category]),
+                listenable: Listenable.merge([_amountController, _category]),
                 builder: (_, _) => FilledButton(
                   onPressed: (_amount > 0 && _category.value != null)
                       ? _save
@@ -727,8 +727,8 @@ class _TypeToggle extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AnimatedSize(
-                    duration: durasiTransisi,
-                    curve: kurvaTransisi,
+                    duration: transitionDuration,
+                    curve: transitionCurve,
                     child: active
                         ? Padding(
                             padding: const EdgeInsets.only(right: 6),
@@ -741,8 +741,8 @@ class _TypeToggle extends StatelessWidget {
                         : const SizedBox.shrink(),
                   ),
                   AnimatedDefaultTextStyle(
-                    duration: durasiTransisi,
-                    curve: kurvaTransisi,
+                    duration: transitionDuration,
+                    curve: transitionCurve,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -772,8 +772,8 @@ class _TypeToggle extends StatelessWidget {
             return Stack(
               children: [
                 AnimatedPositioned(
-                  duration: durasiTransisi,
-                  curve: kurvaTransisi,
+                  duration: transitionDuration,
+                  curve: transitionCurve,
                   left: income ? half : 0,
                   width: half,
                   top: 0,

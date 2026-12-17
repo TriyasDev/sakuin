@@ -2,49 +2,50 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
 
+
 class HistoryFilterSection extends StatelessWidget {
-  final DateTime bulanTerpilih;
-  final DateTimeRange? rentangKustom;
-  final VoidCallback onBulanSebelumnya;
-  final VoidCallback onBulanBerikutnya;
+  final DateTime selectedMonth;
+  final DateTimeRange? customRange;
+  final VoidCallback onPreviousMonth;
+  final VoidCallback onNextMonth;
   final VoidCallback onCustomRangePressed;
   final VoidCallback onResetRange;
 
-  final JenisTransaksi? filterJenis;
-  final String filterDompet;
-  final String filterKategori;
-  final List<String> daftarDompet;
-  final List<String> daftarKategori;
-  final ValueChanged<JenisTransaksi?> onJenisChanged;
-  final ValueChanged<String> onDompetChanged;
-  final ValueChanged<String> onKategoriChanged;
+  final TransactionType? typeFilter;
+  final String walletFilter;
+  final String categoryFilter;
+  final List<String> walletOptions;
+  final List<String> categoryOptions;
+  final ValueChanged<TransactionType?> onTypeChanged;
+  final ValueChanged<String> onWalletChanged;
+  final ValueChanged<String> onCategoryChanged;
 
-  final int totalMasuk;
-  final int totalKeluar;
-  final bool nominalTersembunyi;
+  final int totalIncome;
+  final int totalExpense;
+  final bool amountsHidden;
 
   const HistoryFilterSection({
     super.key,
-    required this.bulanTerpilih,
-    required this.rentangKustom,
-    required this.onBulanSebelumnya,
-    required this.onBulanBerikutnya,
+    required this.selectedMonth,
+    required this.customRange,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
     required this.onCustomRangePressed,
     required this.onResetRange,
-    required this.filterJenis,
-    required this.filterDompet,
-    required this.filterKategori,
-    required this.daftarDompet,
-    required this.daftarKategori,
-    required this.onJenisChanged,
-    required this.onDompetChanged,
-    required this.onKategoriChanged,
-    required this.totalMasuk,
-    required this.totalKeluar,
-    required this.nominalTersembunyi,
+    required this.typeFilter,
+    required this.walletFilter,
+    required this.categoryFilter,
+    required this.walletOptions,
+    required this.categoryOptions,
+    required this.onTypeChanged,
+    required this.onWalletChanged,
+    required this.onCategoryChanged,
+    required this.totalIncome,
+    required this.totalExpense,
+    required this.amountsHidden,
   });
 
-  static const _bulanSingkat = [
+  static const _monthsShort = [
     'Jan',
     'Feb',
     'Mar',
@@ -59,7 +60,7 @@ class HistoryFilterSection extends StatelessWidget {
     'Des',
   ];
 
-  static const _bulanPenuh = [
+  static const _monthsFull = [
     'Januari',
     'Februari',
     'Maret',
@@ -76,19 +77,19 @@ class HistoryFilterSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelPeriode = rentangKustom != null
-        ? '${rentangKustom!.start.day} ${_bulanSingkat[rentangKustom!.start.month - 1]} – '
-              '${rentangKustom!.end.day} ${_bulanSingkat[rentangKustom!.end.month - 1]}'
-        : '${_bulanPenuh[bulanTerpilih.month - 1]} ${bulanTerpilih.year}';
+    final periodLabel = customRange != null
+        ? '${customRange!.start.day} ${_monthsShort[customRange!.start.month - 1]} – '
+              '${customRange!.end.day} ${_monthsShort[customRange!.end.month - 1]}'
+        : '${_monthsFull[selectedMonth.month - 1]} ${selectedMonth.year}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _PeriodeRow(
-          labelPeriode: labelPeriode,
-          adaRentangKustom: rentangKustom != null,
-          onPrev: onBulanSebelumnya,
-          onNext: onBulanBerikutnya,
+        _PeriodRow(
+          periodLabel: periodLabel,
+          hasCustomRange: customRange != null,
+          onPrev: onPreviousMonth,
+          onNext: onNextMonth,
           onRangeTap: onCustomRangePressed,
           onRangeLongPress: onResetRange,
         ),
@@ -100,70 +101,70 @@ class HistoryFilterSection extends StatelessWidget {
             children: [
               _FilterPill(
                 label: 'Semua',
-                aktif: filterJenis == null,
-                onTap: () => onJenisChanged(null),
+                active: typeFilter == null,
+                onTap: () => onTypeChanged(null),
               ),
               const SizedBox(width: 6),
               _FilterPill(
                 label: 'Keluar',
-                aktif: filterJenis == JenisTransaksi.pengeluaran,
-                onTap: () => onJenisChanged(JenisTransaksi.pengeluaran),
+                active: typeFilter == TransactionType.expense,
+                onTap: () => onTypeChanged(TransactionType.expense),
               ),
               const SizedBox(width: 6),
               _FilterPill(
                 label: 'Masuk',
-                aktif: filterJenis == JenisTransaksi.pemasukan,
-                onTap: () => onJenisChanged(JenisTransaksi.pemasukan),
+                active: typeFilter == TransactionType.income,
+                onTap: () => onTypeChanged(TransactionType.income),
               ),
               const SizedBox(width: 6),
               _FilterPill(
                 label: 'Transfer',
-                aktif: filterJenis == JenisTransaksi.transfer,
-                onTap: () => onJenisChanged(JenisTransaksi.transfer),
+                active: typeFilter == TransactionType.transfer,
+                onTap: () => onTypeChanged(TransactionType.transfer),
               ),
               const SizedBox(width: 6),
               _DropdownPill(
-                ikon: Icons.account_balance_wallet_outlined,
-                label: filterDompet == 'Semua' ? 'Dompet' : filterDompet,
-                aktif: filterDompet != 'Semua',
-                pilihan: daftarDompet,
-                terpilih: filterDompet,
-                onSelected: onDompetChanged,
+                icon: Icons.account_balance_wallet_outlined,
+                label: walletFilter == 'Semua' ? 'Dompet' : walletFilter,
+                active: walletFilter != 'Semua',
+                options: walletOptions,
+                selected: walletFilter,
+                onSelected: onWalletChanged,
               ),
               const SizedBox(width: 6),
               _DropdownPill(
-                ikon: Icons.sell_outlined,
-                label: filterKategori == 'Semua' ? 'Kategori' : filterKategori,
-                aktif: filterKategori != 'Semua',
-                pilihan: daftarKategori,
-                terpilih: filterKategori,
-                onSelected: onKategoriChanged,
+                icon: Icons.sell_outlined,
+                label: categoryFilter == 'Semua' ? 'Kategori' : categoryFilter,
+                active: categoryFilter != 'Semua',
+                options: categoryOptions,
+                selected: categoryFilter,
+                onSelected: onCategoryChanged,
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
         _SummaryBar(
-          totalMasuk: totalMasuk,
-          totalKeluar: totalKeluar,
-          tersembunyi: nominalTersembunyi,
+          totalIncome: totalIncome,
+          totalExpense: totalExpense,
+          hidden: amountsHidden,
         ),
       ],
     );
   }
 }
 
-class _PeriodeRow extends StatelessWidget {
-  final String labelPeriode;
-  final bool adaRentangKustom;
+class _PeriodRow extends StatelessWidget {
+  final String periodLabel;
+  final bool hasCustomRange;
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final VoidCallback onRangeTap;
   final VoidCallback onRangeLongPress;
 
-  const _PeriodeRow({
-    required this.labelPeriode,
-    required this.adaRentangKustom,
+  const _PeriodRow({
+    required this.periodLabel,
+    required this.hasCustomRange,
     required this.onPrev,
     required this.onNext,
     required this.onRangeTap,
@@ -199,7 +200,7 @@ class _PeriodeRow extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    labelPeriode,
+                    periodLabel,
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -222,13 +223,13 @@ class _PeriodeRow extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Material(
-          color: adaRentangKustom
+          color: hasCustomRange
               ? cs.primary.withValues(alpha: 0.12)
               : cs.surfaceContainerLow,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
-              color: adaRentangKustom
+              color: hasCustomRange
                   ? cs.primary
                   : cs.outlineVariant.withValues(alpha: 0.7),
             ),
@@ -236,7 +237,7 @@ class _PeriodeRow extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onRangeTap,
-            onLongPress: adaRentangKustom ? onRangeLongPress : null,
+            onLongPress: hasCustomRange ? onRangeLongPress : null,
             child: SizedBox(
               height: 40,
               child: Padding(
@@ -247,7 +248,7 @@ class _PeriodeRow extends StatelessWidget {
                     Icon(
                       Icons.date_range_rounded,
                       size: 17,
-                      color: adaRentangKustom
+                      color: hasCustomRange
                           ? cs.primary
                           : cs.onSurfaceVariant,
                     ),
@@ -256,7 +257,7 @@ class _PeriodeRow extends StatelessWidget {
                       'Rentang',
                       style: tt.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: adaRentangKustom ? cs.primary : cs.onSurface,
+                        color: hasCustomRange ? cs.primary : cs.onSurface,
                       ),
                     ),
                   ],
@@ -272,12 +273,12 @@ class _PeriodeRow extends StatelessWidget {
 
 class _FilterPill extends StatelessWidget {
   final String label;
-  final bool aktif;
+  final bool active;
   final VoidCallback onTap;
 
   const _FilterPill({
     required this.label,
-    required this.aktif,
+    required this.active,
     required this.onTap,
   });
 
@@ -287,10 +288,10 @@ class _FilterPill extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
 
     return Material(
-      color: aktif ? cs.primary : cs.surfaceContainerLow,
+      color: active ? cs.primary : cs.surfaceContainerLow,
       shape: StadiumBorder(
         side: BorderSide(
-          color: aktif ? cs.primary : cs.outlineVariant.withValues(alpha: 0.75),
+          color: active ? cs.primary : cs.outlineVariant.withValues(alpha: 0.75),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -302,7 +303,7 @@ class _FilterPill extends StatelessWidget {
             label,
             style: tt.labelMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: aktif ? cs.onPrimary : cs.onSurfaceVariant,
+              color: active ? cs.onPrimary : cs.onSurfaceVariant,
             ),
           ),
         ),
@@ -312,19 +313,19 @@ class _FilterPill extends StatelessWidget {
 }
 
 class _DropdownPill extends StatelessWidget {
-  final IconData ikon;
+  final IconData icon;
   final String label;
-  final bool aktif;
-  final List<String> pilihan;
-  final String terpilih;
+  final bool active;
+  final List<String> options;
+  final String selected;
   final ValueChanged<String> onSelected;
 
   const _DropdownPill({
-    required this.ikon,
+    required this.icon,
     required this.label,
-    required this.aktif,
-    required this.pilihan,
-    required this.terpilih,
+    required this.active,
+    required this.options,
+    required this.selected,
     required this.onSelected,
   });
 
@@ -335,7 +336,7 @@ class _DropdownPill extends StatelessWidget {
 
     return PopupMenuButton<String>(
       tooltip: 'Filter $label',
-      initialValue: terpilih,
+      initialValue: selected,
       color: cs.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -343,7 +344,7 @@ class _DropdownPill extends StatelessWidget {
       ),
       onSelected: onSelected,
       itemBuilder: (_) => [
-        for (final item in pilihan)
+        for (final item in options)
           PopupMenuItem<String>(
             value: item,
             child: Row(
@@ -352,14 +353,14 @@ class _DropdownPill extends StatelessWidget {
                   child: Text(
                     item,
                     style: tt.bodyMedium?.copyWith(
-                      fontWeight: item == terpilih
+                      fontWeight: item == selected
                           ? FontWeight.w700
                           : FontWeight.w500,
-                      color: item == terpilih ? cs.primary : cs.onSurface,
+                      color: item == selected ? cs.primary : cs.onSurface,
                     ),
                   ),
                 ),
-                if (item == terpilih)
+                if (item == selected)
                   Icon(Icons.check_rounded, size: 18, color: cs.primary),
               ],
             ),
@@ -368,12 +369,12 @@ class _DropdownPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: aktif
+          color: active
               ? cs.primary.withValues(alpha: 0.12)
               : cs.surfaceContainerLow,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: aktif
+            color: active
                 ? cs.primary
                 : cs.outlineVariant.withValues(alpha: 0.75),
           ),
@@ -382,23 +383,23 @@ class _DropdownPill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              ikon,
+              icon,
               size: 14,
-              color: aktif ? cs.primary : cs.onSurfaceVariant,
+              color: active ? cs.primary : cs.onSurfaceVariant,
             ),
             const SizedBox(width: 5),
             Text(
               label,
               style: tt.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
-                color: aktif ? cs.primary : cs.onSurfaceVariant,
+                color: active ? cs.primary : cs.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 2),
             Icon(
               Icons.arrow_drop_down_rounded,
               size: 16,
-              color: aktif ? cs.primary : cs.onSurfaceVariant,
+              color: active ? cs.primary : cs.onSurfaceVariant,
             ),
           ],
         ),
@@ -408,37 +409,37 @@ class _DropdownPill extends StatelessWidget {
 }
 
 class _SummaryBar extends StatelessWidget {
-  final int totalMasuk;
-  final int totalKeluar;
-  final bool tersembunyi;
+  final int totalIncome;
+  final int totalExpense;
+  final bool hidden;
 
   const _SummaryBar({
-    required this.totalMasuk,
-    required this.totalKeluar,
-    required this.tersembunyi,
+    required this.totalIncome,
+    required this.totalExpense,
+    required this.hidden,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final gelap = Theme.of(context).brightness == Brightness.dark;
-    final warnaPositif = gelap
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final positiveColor = isDark
         ? const Color(0xFF4ADE80)
         : const Color(0xFF15803D);
 
-    final selisih = totalMasuk - totalKeluar;
-    final warnaNet = selisih > 0
-        ? warnaPositif
-        : (selisih < 0 ? cs.error : cs.onSurface);
+    final difference = totalIncome - totalExpense;
+    final netColor = difference > 0
+        ? positiveColor
+        : (difference < 0 ? cs.error : cs.onSurface);
 
-    Widget kolom(String judul, String nilai, Color warna) => Expanded(
+    Widget summaryColumn(String title, String value, Color color) => Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Column(
           children: [
             Text(
-              judul,
+              title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
@@ -447,12 +448,12 @@ class _SummaryBar extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                nilai,
+                value,
                 maxLines: 1,
                 style: tt.labelLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
-                  color: warna,
+                  color: color,
                 ),
               ),
             ),
@@ -470,19 +471,19 @@ class _SummaryBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          kolom(
+          summaryColumn(
             'Pemasukan',
-            tersembunyi ? 'Rp •••••' : formatRupiahRingkas(totalMasuk),
-            warnaPositif,
+            hidden ? 'Rp •••••' : formatRupiahCompact(totalIncome),
+            positiveColor,
           ),
           Container(
             width: 1,
             height: 28,
             color: cs.outlineVariant.withValues(alpha: 0.7),
           ),
-          kolom(
+          summaryColumn(
             'Pengeluaran',
-            tersembunyi ? 'Rp •••••' : formatRupiahRingkas(totalKeluar),
+            hidden ? 'Rp •••••' : formatRupiahCompact(totalExpense),
             cs.error,
           ),
           Container(
@@ -490,12 +491,12 @@ class _SummaryBar extends StatelessWidget {
             height: 28,
             color: cs.outlineVariant.withValues(alpha: 0.7),
           ),
-          kolom(
+          summaryColumn(
             'Selisih',
-            tersembunyi
+            hidden
                 ? 'Rp •••••'
-                : '${selisih > 0 ? '+' : (selisih < 0 ? '-' : '')}${formatRupiahRingkas(selisih.abs())}',
-            warnaNet,
+                : '${difference > 0 ? '+' : (difference < 0 ? '-' : '')}${formatRupiahCompact(difference.abs())}',
+            netColor,
           ),
         ],
       ),

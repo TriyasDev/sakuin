@@ -1,35 +1,35 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/models/transaction_model.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/models/transaction_model.dart';
 
-class BerandaTab extends StatefulWidget {
-  final String namaPengguna;
-  final RingkasanKeuangan ringkasan;
-  final List<TransaksiItem> daftarTransaksi;
+class HomeTab extends StatefulWidget {
+  final String userName;
+  final FinanceSummary summary;
+  final List<TransactionItem> transactions;
   final VoidCallback onSeeAllPressed;
   final VoidCallback? onPeriodPressed;
   final VoidCallback? onNotificationPressed;
 
-  const BerandaTab({
+  const HomeTab({
     super.key,
-    required this.namaPengguna,
-    required this.ringkasan,
-    required this.daftarTransaksi,
+    required this.userName,
+    required this.summary,
+    required this.transactions,
     required this.onSeeAllPressed,
     this.onPeriodPressed,
     this.onNotificationPressed,
   });
 
   @override
-  State<BerandaTab> createState() => _BerandaTabState();
+  State<HomeTab> createState() => _HomeTabState();
 }
 
-class _BerandaTabState extends State<BerandaTab> with WidgetsBindingObserver {
+class _HomeTabState extends State<HomeTab> with WidgetsBindingObserver {
   // Standar privasi Apple Wallet: saldo disamarkan secara default & otomatis
   // terkunci kembali saat aplikasi masuk ke latar belakang (background).
-  bool _saldoTersembunyi = true;
+  bool _balanceHidden = true;
 
   @override
   void initState() {
@@ -48,15 +48,15 @@ class _BerandaTabState extends State<BerandaTab> with WidgetsBindingObserver {
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if (!_saldoTersembunyi && mounted) {
-        setState(() => _saldoTersembunyi = true);
+      if (!_balanceHidden && mounted) {
+        setState(() => _balanceHidden = true);
       }
     }
   }
 
-  void _toggleVisibilitasSaldo() {
+  void _toggleBalanceVisibility() {
     HapticFeedback.selectionClick();
-    setState(() => _saldoTersembunyi = !_saldoTersembunyi);
+    setState(() => _balanceHidden = !_balanceHidden);
   }
 
   @override
@@ -79,27 +79,27 @@ class _BerandaTabState extends State<BerandaTab> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _HeaderBeranda(
-                    namaPengguna: widget.namaPengguna,
-                    periodeLabel: widget.ringkasan.periodeLabel,
+                  _HomeHeader(
+                    userName: widget.userName,
+                    periodLabel: widget.summary.periodLabel,
                     onPeriodPressed: widget.onPeriodPressed,
                     onNotificationPressed: widget.onNotificationPressed,
                   ),
                   const SizedBox(height: 18),
-                  _KartuRingkasanSaldo(
-                    ringkasan: widget.ringkasan,
-                    tersembunyi: _saldoTersembunyi,
-                    onToggleSembunyi: _toggleVisibilitasSaldo,
+                  _BalanceSummaryCard(
+                    summary: widget.summary,
+                    hidden: _balanceHidden,
+                    onToggleHidden: _toggleBalanceVisibility,
                   ),
                   const SizedBox(height: 14),
-                  _KartuAnggaranBulanan(
-                    ringkasan: widget.ringkasan,
-                    tersembunyi: _saldoTersembunyi,
+                  _MonthlyBudgetCard(
+                    summary: widget.summary,
+                    hidden: _balanceHidden,
                   ),
                   const SizedBox(height: 14),
-                  _KartuTransaksiTerbaru(
-                    transaksi: widget.daftarTransaksi,
-                    tersembunyi: _saldoTersembunyi,
+                  _RecentTransactionsCard(
+                    transactions: widget.transactions,
+                    hidden: _balanceHidden,
                     onSeeAllPressed: widget.onSeeAllPressed,
                   ),
                 ],
@@ -113,15 +113,15 @@ class _BerandaTabState extends State<BerandaTab> with WidgetsBindingObserver {
 }
 
 /// 1. Header Bar: Sapaan dinamis di kiri, chip periode pill & ikon lonceng bersih di kanan.
-class _HeaderBeranda extends StatelessWidget {
-  final String namaPengguna;
-  final String periodeLabel;
+class _HomeHeader extends StatelessWidget {
+  final String userName;
+  final String periodLabel;
   final VoidCallback? onPeriodPressed;
   final VoidCallback? onNotificationPressed;
 
-  const _HeaderBeranda({
-    required this.namaPengguna,
-    required this.periodeLabel,
+  const _HomeHeader({
+    required this.userName,
+    required this.periodLabel,
     this.onPeriodPressed,
     this.onNotificationPressed,
   });
@@ -151,7 +151,7 @@ class _HeaderBeranda extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Halo, $namaPengguna!',
+                  'Halo, $userName!',
                   maxLines: 1,
                   style: tt.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -181,7 +181,7 @@ class _HeaderBeranda extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    periodeLabel,
+                    periodLabel,
                     style: tt.labelLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: cs.onSurface,
@@ -217,25 +217,25 @@ class _HeaderBeranda extends StatelessWidget {
 }
 
 /// 2. Kartu Ringkasan Utama (Total Saldo + 2 Kotak Mini Simetris Pemasukan & Pengeluaran).
-class _KartuRingkasanSaldo extends StatelessWidget {
-  final RingkasanKeuangan ringkasan;
-  final bool tersembunyi;
-  final VoidCallback onToggleSembunyi;
+class _BalanceSummaryCard extends StatelessWidget {
+  final FinanceSummary summary;
+  final bool hidden;
+  final VoidCallback onToggleHidden;
 
-  const _KartuRingkasanSaldo({
-    required this.ringkasan,
-    required this.tersembunyi,
-    required this.onToggleSembunyi,
+  const _BalanceSummaryCard({
+    required this.summary,
+    required this.hidden,
+    required this.onToggleHidden,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final gelap = Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Warna hijau semantik adaptif terhadap mode terang/gelap
-    final warnaPositif = gelap
+    final positiveColor = isDark
         ? const Color(0xFF4ADE80)
         : const Color(0xFF15803D);
 
@@ -263,23 +263,20 @@ class _KartuRingkasanSaldo extends StatelessWidget {
               Flexible(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
-                  switchInCurve: kurvaApple,
-                  switchOutCurve: kurvaApple,
+                  switchInCurve: appleCurve,
+                  switchOutCurve: appleCurve,
                   layoutBuilder: (currentChild, previousChildren) => Stack(
                     alignment: Alignment.centerLeft,
-                    children: [
-                      ...previousChildren,
-                      if (currentChild != null) currentChild,
-                    ],
+                    children: [...previousChildren, ?currentChild],
                   ),
                   child: FittedBox(
-                    key: ValueKey(tersembunyi),
+                    key: ValueKey(hidden),
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      tersembunyi
+                      hidden
                           ? 'Rp •••••••'
-                          : formatRupiah(ringkasan.totalSaldo),
+                          : formatRupiah(summary.totalBalance),
                       maxLines: 1,
                       style: tt.headlineMedium?.copyWith(
                         fontSize: 30,
@@ -294,14 +291,14 @@ class _KartuRingkasanSaldo extends StatelessWidget {
               const SizedBox(width: 10),
               Semantics(
                 button: true,
-                label: tersembunyi ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+                label: hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: onToggleSembunyi,
+                  onTap: onToggleHidden,
                   child: Padding(
                     padding: const EdgeInsets.all(4),
                     child: Icon(
-                      tersembunyi
+                      hidden
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
                       size: 22,
@@ -316,24 +313,24 @@ class _KartuRingkasanSaldo extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _KotakArusKas(
+                child: _CashFlowBox(
                   label: 'Pemasukan',
-                  nominal: tersembunyi
+                  amount: hidden
                       ? 'Rp •••••'
-                      : formatRupiah(ringkasan.totalPemasukan),
-                  ikon: Icons.arrow_upward_rounded,
-                  warnaAksen: warnaPositif,
+                      : formatRupiah(summary.totalIncome),
+                  icon: Icons.arrow_upward_rounded,
+                  accentColor: positiveColor,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _KotakArusKas(
+                child: _CashFlowBox(
                   label: 'Pengeluaran',
-                  nominal: tersembunyi
+                  amount: hidden
                       ? 'Rp •••••'
-                      : formatRupiah(ringkasan.totalPengeluaran),
-                  ikon: Icons.arrow_downward_rounded,
-                  warnaAksen: cs.error,
+                      : formatRupiah(summary.totalExpense),
+                  icon: Icons.arrow_downward_rounded,
+                  accentColor: cs.error,
                 ),
               ),
             ],
@@ -344,17 +341,17 @@ class _KartuRingkasanSaldo extends StatelessWidget {
   }
 }
 
-class _KotakArusKas extends StatelessWidget {
+class _CashFlowBox extends StatelessWidget {
   final String label;
-  final String nominal;
-  final IconData ikon;
-  final Color warnaAksen;
+  final String amount;
+  final IconData icon;
+  final Color accentColor;
 
-  const _KotakArusKas({
+  const _CashFlowBox({
     required this.label,
-    required this.nominal,
-    required this.ikon,
-    required this.warnaAksen,
+    required this.amount,
+    required this.icon,
+    required this.accentColor,
   });
 
   @override
@@ -378,10 +375,10 @@ class _KotakArusKas extends StatelessWidget {
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(
-                  color: warnaAksen.withValues(alpha: 0.14),
+                  color: accentColor.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(ikon, size: 13, color: warnaAksen),
+                child: Icon(icon, size: 13, color: accentColor),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -402,12 +399,12 @@ class _KotakArusKas extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              nominal,
+              amount,
               maxLines: 1,
               style: tt.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.3,
-                color: warnaAksen,
+                color: accentColor,
               ),
             ),
           ),
@@ -418,20 +415,17 @@ class _KotakArusKas extends StatelessWidget {
 }
 
 /// 3. Kartu Indikator Anggaran (Anggaran Bulan Ini).
-class _KartuAnggaranBulanan extends StatelessWidget {
-  final RingkasanKeuangan ringkasan;
-  final bool tersembunyi;
+class _MonthlyBudgetCard extends StatelessWidget {
+  final FinanceSummary summary;
+  final bool hidden;
 
-  const _KartuAnggaranBulanan({
-    required this.ringkasan,
-    required this.tersembunyi,
-  });
+  const _MonthlyBudgetCard({required this.summary, required this.hidden});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final melewatiBatas = ringkasan.anggaranTerpakai > ringkasan.batasAnggaran;
+    final overBudget = summary.budgetUsed > summary.budgetLimit;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -470,12 +464,12 @@ class _KartuAnggaranBulanan extends StatelessWidget {
                   children: [
                     const TextSpan(text: 'Sisa '),
                     TextSpan(
-                      text: tersembunyi
+                      text: hidden
                           ? 'Rp •••••'
-                          : formatRupiah(ringkasan.sisaAnggaran),
+                          : formatRupiah(summary.budgetRemaining),
                       style: tt.labelLarge?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: melewatiBatas ? cs.error : cs.onSurface,
+                        color: overBudget ? cs.error : cs.onSurface,
                       ),
                     ),
                   ],
@@ -487,19 +481,19 @@ class _KartuAnggaranBulanan extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: ringkasan.rasioAnggaran,
+              value: summary.budgetRatio,
               minHeight: 8,
               backgroundColor: cs.surfaceContainerLow,
               valueColor: AlwaysStoppedAnimation<Color>(
-                melewatiBatas ? cs.error : cs.primary,
+                overBudget ? cs.error : cs.primary,
               ),
             ),
           ),
           const SizedBox(height: 10),
           Text(
-            tersembunyi
-                ? 'Terpakai ${ringkasan.persenTerpakai}% • Batas Rp •••••'
-                : 'Terpakai ${ringkasan.persenTerpakai}% • Batas ${formatRupiah(ringkasan.batasAnggaran)}',
+            hidden
+                ? 'Terpakai ${summary.usedPercent}% • Batas Rp •••••'
+                : 'Terpakai ${summary.usedPercent}% • Batas ${formatRupiah(summary.budgetLimit)}',
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
@@ -509,18 +503,18 @@ class _KartuAnggaranBulanan extends StatelessWidget {
 }
 
 /// 4. Kartu Transaksi Terbaru (Grouped List di dalam Card).
-class _KartuTransaksiTerbaru extends StatelessWidget {
-  final List<TransaksiItem> transaksi;
-  final bool tersembunyi;
+class _RecentTransactionsCard extends StatelessWidget {
+  final List<TransactionItem> transactions;
+  final bool hidden;
   final VoidCallback onSeeAllPressed;
 
-  const _KartuTransaksiTerbaru({
-    required this.transaksi,
-    required this.tersembunyi,
+  const _RecentTransactionsCard({
+    required this.transactions,
+    required this.hidden,
     required this.onSeeAllPressed,
   });
 
-  static const _namaBulanSingkat = [
+  static const _monthNamesShort = [
     'Jan',
     'Feb',
     'Mar',
@@ -535,7 +529,7 @@ class _KartuTransaksiTerbaru extends StatelessWidget {
     'Des',
   ];
 
-  static const _namaBulanPenuh = [
+  static const _monthNamesFull = [
     'Januari',
     'Februari',
     'Maret',
@@ -550,32 +544,31 @@ class _KartuTransaksiTerbaru extends StatelessWidget {
     'Desember',
   ];
 
-  String _formatWaktu(DateTime dt, String kategori) {
-    final tgl = dt.day.toString().padLeft(2, '0');
-    final bln = _namaBulanSingkat[dt.month - 1];
-    final jam = dt.hour.toString().padLeft(2, '0');
-    final mnt = dt.minute.toString().padLeft(2, '0');
-    return '$tgl $bln • $jam:$mnt • $kategori';
+  String _formatTime(DateTime dt, String category) {
+    final day = dt.day.toString().padLeft(2, '0');
+    final month = _monthNamesShort[dt.month - 1];
+    final hour = dt.hour.toString().padLeft(2, '0');
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '$day $month • $hour:$minute • $category';
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final sekarang = DateTime.now();
+    final now = DateTime.now();
 
-    final Map<String, List<TransaksiItem>> kelompok = {};
-    for (final item in transaksi) {
-      final adalahBulanIni =
-          item.waktu.year == sekarang.year &&
-          item.waktu.month == sekarang.month;
-      final labelGrup = adalahBulanIni
+    final Map<String, List<TransactionItem>> groups = {};
+    for (final item in transactions) {
+      final isThisMonth =
+          item.time.year == now.year && item.time.month == now.month;
+      final groupLabel = isThisMonth
           ? 'Bulan Ini'
-          : '${_namaBulanPenuh[item.waktu.month - 1]} ${item.waktu.year}';
-      kelompok.putIfAbsent(labelGrup, () => []).add(item);
+          : '${_monthNamesFull[item.time.month - 1]} ${item.time.year}';
+      groups.putIfAbsent(groupLabel, () => []).add(item);
     }
 
-    final entriGrup = kelompok.entries.toList();
+    final groupEntries = groups.entries.toList();
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -614,7 +607,7 @@ class _KartuTransaksiTerbaru extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (entriGrup.isEmpty)
+          if (groupEntries.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
@@ -625,29 +618,29 @@ class _KartuTransaksiTerbaru extends StatelessWidget {
               ),
             )
           else
-            for (var i = 0; i < entriGrup.length; i++) ...[
+            for (var i = 0; i < groupEntries.length; i++) ...[
               if (i > 0) ...[
                 const SizedBox(height: 14),
                 Divider(color: cs.outlineVariant.withValues(alpha: 0.6)),
                 const SizedBox(height: 14),
               ],
               Text(
-                entriGrup[i].key,
+                groupEntries[i].key,
                 style: tt.labelMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                   color: cs.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 12),
-              for (var j = 0; j < entriGrup[i].value.length; j++) ...[
+              for (var j = 0; j < groupEntries[i].value.length; j++) ...[
                 if (j > 0) const SizedBox(height: 14),
-                _BarisTransaksi(
-                  item: entriGrup[i].value[j],
-                  subTeks: _formatWaktu(
-                    entriGrup[i].value[j].waktu,
-                    entriGrup[i].value[j].kategori,
+                _TransactionRow(
+                  item: groupEntries[i].value[j],
+                  subText: _formatTime(
+                    groupEntries[i].value[j].time,
+                    groupEntries[i].value[j].category,
                   ),
-                  tersembunyi: tersembunyi,
+                  hidden: hidden,
                 ),
               ],
             ],
@@ -657,25 +650,25 @@ class _KartuTransaksiTerbaru extends StatelessWidget {
   }
 }
 
-class _BarisTransaksi extends StatelessWidget {
-  final TransaksiItem item;
-  final String subTeks;
-  final bool tersembunyi;
+class _TransactionRow extends StatelessWidget {
+  final TransactionItem item;
+  final String subText;
+  final bool hidden;
 
-  const _BarisTransaksi({
+  const _TransactionRow({
     required this.item,
-    required this.subTeks,
-    required this.tersembunyi,
+    required this.subText,
+    required this.hidden,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final gelap = Theme.of(context).brightness == Brightness.dark;
-    final adalahPemasukan = item.jenis == JenisTransaksi.pemasukan;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isIncome = item.type == TransactionType.income;
 
-    final warnaPemasukan = gelap
+    final incomeColor = isDark
         ? const Color(0xFF4ADE80)
         : const Color(0xFF15803D);
 
@@ -689,7 +682,7 @@ class _BarisTransaksi extends StatelessWidget {
             color: cs.surfaceContainerLow,
             shape: BoxShape.circle,
           ),
-          child: Icon(item.ikon, size: 20, color: cs.primary),
+          child: Icon(item.icon, size: 20, color: cs.primary),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -697,7 +690,7 @@ class _BarisTransaksi extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                item.judul,
+                item.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: tt.bodyMedium?.copyWith(
@@ -707,7 +700,7 @@ class _BarisTransaksi extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                subTeks,
+                subText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -717,16 +710,12 @@ class _BarisTransaksi extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Text(
-          tersembunyi
+          hidden
               ? 'Rp •••••'
-              : formatRupiah(
-                  item.nominal,
-                  denganTanda: true,
-                  positif: adalahPemasukan,
-                ),
+              : formatRupiah(item.amount, withSign: true, positive: isIncome),
           style: tt.bodyMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: adalahPemasukan ? warnaPemasukan : cs.onSurface,
+            color: isIncome ? incomeColor : cs.onSurface,
           ),
         ),
       ],
