@@ -2,16 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
+import '../../transaction/providers/transaction_scope.dart';
 import '../../transaction/widgets/transaction_detail_sheet.dart';
 import '../widgets/history_filter_bar.dart';
 import '../widgets/history_header.dart';
 import '../widgets/history_item_card.dart';
 
-
 class HistoryScreen extends StatefulWidget {
-  final List<TransactionItem>? initialTransactions;
-
-  const HistoryScreen({super.key, this.initialTransactions});
+  const HistoryScreen({super.key});
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -32,8 +30,6 @@ class _HistoryScreenState extends State<HistoryScreen>
   String _categoryFilter = 'Semua';
   HistorySort _sort = HistorySort.newest;
 
-  late List<TransactionItem> _allTransactions;
-
   static const _walletOptions = ['Semua', 'BCA', 'GoPay', 'Tunai', 'Mandiri'];
   static const _categoryOptions = [
     'Semua',
@@ -50,9 +46,6 @@ class _HistoryScreenState extends State<HistoryScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _allTransactions = List<TransactionItem>.from(
-      widget.initialTransactions ?? _dummyData(),
-    );
   }
 
   @override
@@ -74,90 +67,10 @@ class _HistoryScreenState extends State<HistoryScreen>
     }
   }
 
-  static List<TransactionItem> _dummyData() => [
-    TransactionItem(
-      id: 'tx-101',
-      title: 'Makan Siang Nasi Padang',
-      note: 'Warung Padang Sederhana dekat kantor',
-      category: 'Makanan',
-      wallet: 'GoPay',
-      icon: Icons.restaurant_rounded,
-      amount: 35000,
-      type: TransactionType.expense,
-      time: DateTime(2026, 12, 11, 14, 8),
-    ),
-    TransactionItem(
-      id: 'tx-102',
-      title: 'Bensin Motor Pertamax',
-      note: 'SPBU Dago',
-      category: 'Transport',
-      wallet: 'Tunai',
-      icon: Icons.directions_car_rounded,
-      amount: 25000,
-      type: TransactionType.expense,
-      time: DateTime(2026, 12, 11, 9, 15),
-    ),
-    TransactionItem(
-      id: 'tx-103',
-      title: 'Pindah Saldo ke GoPay',
-      note: 'Top up saldo harian',
-      category: 'Transfer',
-      wallet: 'BCA',
-      icon: Icons.swap_horiz_rounded,
-      amount: 300000,
-      type: TransactionType.transfer,
-      time: DateTime(2026, 12, 10, 19, 30),
-    ),
-    TransactionItem(
-      id: 'tx-104',
-      title: 'Honor Desain UI Mobile',
-      note: 'Termin kedua proyek klien',
-      category: 'Freelance',
-      wallet: 'BCA',
-      icon: Icons.laptop_mac_rounded,
-      amount: 1500000,
-      type: TransactionType.income,
-      time: DateTime(2026, 12, 8, 11, 20),
-    ),
-    TransactionItem(
-      id: 'tx-105',
-      title: 'Tagihan Internet & Listrik',
-      note: 'Pembayaran rutin bulanan',
-      category: 'Tagihan',
-      wallet: 'BCA',
-      icon: Icons.receipt_long_outlined,
-      amount: 485000,
-      type: TransactionType.expense,
-      time: DateTime(2026, 12, 5, 8, 45),
-    ),
-    TransactionItem(
-      id: 'tx-106',
-      title: 'Gaji Bulanan',
-      note: 'Gaji pokok Desember',
-      category: 'Gaji',
-      wallet: 'BCA',
-      icon: Icons.work_outline_rounded,
-      amount: 6800000,
-      type: TransactionType.income,
-      time: DateTime(2026, 12, 1, 9, 0),
-    ),
-    TransactionItem(
-      id: 'tx-107',
-      title: 'Belanja Kebutuhan Rumah',
-      note: 'Supermarket akhir bulan',
-      category: 'Belanja',
-      wallet: 'Mandiri',
-      icon: Icons.shopping_bag_outlined,
-      amount: 420000,
-      type: TransactionType.expense,
-      time: DateTime(2026, 11, 28, 16, 45),
-    ),
-  ];
-
   List<TransactionItem> get _filteredTransactions {
     final q = _query.trim().toLowerCase();
 
-    final result = _allTransactions.where((item) {
+    final result = TransactionScope.of(context).items.where((item) {
       if (_customRange != null) {
         final start = DateTime(
           _customRange!.start.year,
@@ -236,20 +149,14 @@ class _HistoryScreenState extends State<HistoryScreen>
 
   void _duplicate(TransactionItem item) {
     HapticFeedback.lightImpact();
-    final copy = item.copyWith(
-      id: 'tx-${DateTime.now().microsecondsSinceEpoch}',
-      time: DateTime.now(),
-    );
-    setState(() => _allTransactions.insert(0, copy));
+    TransactionScope.read(context).duplicate(item);
     _snack('Catatan "${item.title}" diduplikat.');
   }
 
   void _delete(TransactionItem item) {
     HapticFeedback.mediumImpact();
-    final idx = _allTransactions.indexWhere((e) => e.id == item.id);
-    if (idx == -1) return;
-    setState(() => _allTransactions.removeAt(idx));
-
+    final tx = TransactionScope.read(context);
+    tx.remove(item.id);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -258,9 +165,7 @@ class _HistoryScreenState extends State<HistoryScreen>
           content: Text('Catatan "${item.title}" dihapus.'),
           action: SnackBarAction(
             label: 'Urungkan',
-            onPressed: () {
-              if (mounted) setState(() => _allTransactions.insert(idx, item));
-            },
+            onPressed: () => tx.restore(item),
           ),
         ),
       );
@@ -425,9 +330,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                       hasActiveSort: _sort != HistorySort.newest,
                       onTogglePrivacy: () {
                         HapticFeedback.selectionClick();
-                        setState(
-                          () => _amountsHidden = !_amountsHidden,
-                        );
+                        setState(() => _amountsHidden = !_amountsHidden);
                       },
                       onToggleSearch: () {
                         HapticFeedback.selectionClick();
@@ -548,12 +451,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                               context,
                               item: item,
                               onSave: (updated) {
-                                setState(() {
-                                  final i = _allTransactions.indexWhere(
-                                    (e) => e.id == item.id,
-                                  );
-                                  if (i != -1) _allTransactions[i] = updated;
-                                });
+                                TransactionScope.read(context).update(updated);
                                 _snack('Perubahan transaksi disimpan.');
                               },
                               onDelete: () => _delete(item),

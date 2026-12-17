@@ -1,22 +1,38 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
+import 'core/database/app_database.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/transaction/providers/transaction_provider.dart';
+import 'features/transaction/providers/transaction_scope.dart';
+import 'features/transaction/repositories/transaction_repository.dart';
+import 'features/transaction/repositories/transaction_seed.dart';
 
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-void main() => runApp(const SakuinApp());
+  final repository = TransactionRepository(AppDatabase());
+  // Mode debug: isi data contoh saat database masih kosong.
+  if (kDebugMode && await repository.isEmpty()) {
+    await repository.upsertAll(demoTransactions());
+  }
+
+  runApp(SakuinApp(transactions: TransactionProvider(repository)));
+}
 
 class SakuinApp extends StatefulWidget {
-  const SakuinApp({super.key});
+  final TransactionProvider transactions;
+
+  const SakuinApp({super.key, required this.transactions});
 
   @override
   State<SakuinApp> createState() => _SakuinAppState();
 }
 
-class _SakuinAppState extends State<SakuinApp>
-    with WidgetsBindingObserver {
+class _SakuinAppState extends State<SakuinApp> with WidgetsBindingObserver {
   bool _blurScreen = false;
 
   @override
@@ -44,41 +60,44 @@ class _SakuinAppState extends State<SakuinApp>
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([activeTheme, themeModeNotifier]),
-      builder: (context, _) {
-        final theme = activeTheme.value;
-        return MaterialApp(
-          title: 'Sakuin',
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light, theme),
-          darkTheme: buildTheme(Brightness.dark, theme),
-          themeMode: themeModeNotifier.value,
-          locale: const Locale('id'),
-          supportedLocales: const [Locale('id'), Locale('en')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          themeAnimationDuration: Duration.zero,
-          builder: (context, child) {
-            return ThemeReveal(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  child ?? const SizedBox.shrink(),
-                  if (_blurScreen)
-                    BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: ColoredBox(
-                        color: Theme.of(context).colorScheme.surface
-                            .withValues(alpha: 0.75),
+    return TransactionScope(
+      provider: widget.transactions,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([activeTheme, themeModeNotifier]),
+        builder: (context, _) {
+          final theme = activeTheme.value;
+          return MaterialApp(
+            title: 'Sakuin',
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(Brightness.light, theme),
+            darkTheme: buildTheme(Brightness.dark, theme),
+            themeMode: themeModeNotifier.value,
+            locale: const Locale('id'),
+            supportedLocales: const [Locale('id'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            themeAnimationDuration: Duration.zero,
+            builder: (context, child) {
+              return ThemeReveal(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child ?? const SizedBox.shrink(),
+                    if (_blurScreen)
+                      BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: ColoredBox(
+                          color: Theme.of(context).colorScheme.surface
+                              .withValues(alpha: 0.75),
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            );
-          },
-          home: const LoginScreen(),
-        );
-      },
+                  ],
+                ),
+              );
+            },
+            home: const LoginScreen(),
+          );
+        },
+      ),
     );
   }
 }

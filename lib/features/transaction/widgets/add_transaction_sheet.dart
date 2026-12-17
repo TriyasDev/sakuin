@@ -3,42 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/transaction_model.dart';
-
+import '../models/transaction_category.dart';
+import '../models/transaction_suggestion.dart';
+import 'note_suggestion_list.dart';
+import 'quick_add_bar.dart';
 
 // ─────────────────────────── Data ───────────────────────────
-
-class TransactionCategory {
-  final String id;
-  final String label;
-  final IconData icon;
-  const TransactionCategory(this.id, this.label, this.icon);
-}
-
-const expenseCategories = [
-  TransactionCategory('food', 'Makanan', Icons.restaurant_rounded),
-  TransactionCategory('transport', 'Transport', Icons.directions_car_rounded),
-  TransactionCategory('shopping', 'Belanja', Icons.shopping_bag_outlined),
-  TransactionCategory('bills', 'Tagihan', Icons.receipt_long_outlined),
-  TransactionCategory(
-    'entertainment',
-    'Hiburan',
-    Icons.confirmation_number_outlined,
-  ),
-  TransactionCategory('health', 'Kesehatan', Icons.monitor_heart_outlined),
-  TransactionCategory('topup', 'Top Up', Icons.account_balance_wallet_outlined),
-  TransactionCategory('other_expense', 'Lainnya', Icons.more_horiz_rounded),
-];
-
-const incomeCategories = [
-  TransactionCategory('salary', 'Gaji', Icons.work_outline_rounded),
-  TransactionCategory('bonus', 'Bonus', Icons.stars_rounded),
-  TransactionCategory('freelance', 'Freelance', Icons.laptop_mac_rounded),
-  TransactionCategory('business', 'Usaha', Icons.storefront_outlined),
-  TransactionCategory('investment', 'Investasi', Icons.trending_up_rounded),
-  TransactionCategory('gift', 'Hadiah', Icons.card_giftcard_rounded),
-  TransactionCategory('transfer', 'Transfer', Icons.swap_horiz_rounded),
-  TransactionCategory('other_income', 'Lainnya', Icons.more_horiz_rounded),
-];
 
 /// Hasil pemindaian nota. [amount] mengisi nominal otomatis,
 /// [image] dipakai sebagai thumbnail di kartu Bukti Nota.
@@ -134,13 +104,22 @@ class _ThousandsFormatter extends TextInputFormatter {
 
 // ───────────────────────── Helper ─────────────────────────
 
+/// Mengembalikan saran untuk [type]. [query] kosong = saran umum (quick add).
+typedef SuggestionsLoader = List<TransactionSuggestion> Function(
+  TransactionType type,
+  String query,
+);
+
 /// Buka form Tambah Catatan.
 /// [onScanReceiptPressed] mengembalikan hasil scan (atau null jika dibatalkan).
+/// [suggestionsFor] + [onQuickAdd] mengaktifkan "Tambah cepat" dan autocomplete.
 Future<void> showAddTransactionSheet(
   BuildContext context, {
   required ValueChanged<TransactionDraft> onSave,
   Future<ReceiptScan?> Function()? onScanReceiptPressed,
   ReceiptScan? initialReceipt,
+  SuggestionsLoader? suggestionsFor,
+  ValueChanged<TransactionSuggestion>? onQuickAdd,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -148,6 +127,8 @@ Future<void> showAddTransactionSheet(
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
+    // Tablet / landscape: sheet tidak melebar, tetap rata tengah.
+    constraints: const BoxConstraints(maxWidth: 560),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -155,6 +136,8 @@ Future<void> showAddTransactionSheet(
       onSave: onSave,
       onScanReceiptPressed: onScanReceiptPressed,
       initialReceipt: initialReceipt,
+      suggestionsFor: suggestionsFor,
+      onQuickAdd: onQuickAdd,
     ),
   );
 }
@@ -168,12 +151,16 @@ class AddTransactionSheet extends StatefulWidget {
   final ValueChanged<TransactionDraft> onSave;
   final Future<ReceiptScan?> Function()? onScanReceiptPressed;
   final ReceiptScan? initialReceipt;
+  final SuggestionsLoader? suggestionsFor;
+  final ValueChanged<TransactionSuggestion>? onQuickAdd;
 
   const AddTransactionSheet({
     super.key,
     required this.onSave,
     this.onScanReceiptPressed,
     this.initialReceipt,
+    this.suggestionsFor,
+    this.onQuickAdd,
   });
 
   @override
@@ -181,8 +168,9 @@ class AddTransactionSheet extends StatefulWidget {
 }
 
 class _AddTransactionSheetState extends State<AddTransactionSheet> {
-  final _amountController = TextEditingController();
-  final _noteController = TextEditingController();
+  final _amountC = TextEditingController();
+  final _noteC = TextEditingController();
+  final _noteFocus = FocusNode();
 
   // Notifier kecil: mengetik / memilih kategori / ganti tipe hanya
   // membangun ulang widget yang memerlukannya, bukan seluruh sheet.
@@ -205,17 +193,18 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     _receipt = r;
     _savePhoto = true;
     if (r.amount != null) {
-      _amountController.text = formatThousands(r.amount!);
+      _amountC.text = formatThousands(r.amount!);
       _fromReceipt = true;
     }
   }
 
-  int get _amount => int.tryParse(_amountController.text.replaceAll('.', '')) ?? 0;
+  int get _amount => int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
 
   @override
   void dispose() {
-    _amountController.dispose();
-    _noteController.dispose();
+    _amountC.dispose();
+    _noteC.dispose();
+    _noteFocus.dispose();
     _type.dispose();
     _category.dispose();
     super.dispose();
@@ -263,11 +252,36 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     });
   }
 
+  /// Chip "Tambah cepat": tutup sheet, lalu pemanggil langsung menyimpan.
+  void _quickAdd(TransactionSuggestion s) {
+    HapticFeedback.mediumImpact();
+    Navigator.of(context).pop();
+    widget.onQuickAdd?.call(s);
+  }
+
+  /// Autocomplete catatan: isi catatan + kategori (+ nominal jika kosong).
+  void _applySuggestion(TransactionSuggestion s) {
+    HapticFeedback.selectionClick();
+    _noteC.value = TextEditingValue(
+      text: s.label,
+      selection: TextSelection.collapsed(offset: s.label.length),
+    );
+    final category = findCategory(_type.value, s.category);
+    if (category != null) _category.value = category;
+    if (_amount == 0) {
+      setState(() {
+        _amountC.text = formatThousands(s.amount);
+        _fromReceipt = false;
+      });
+    }
+    FocusScope.of(context).unfocus();
+  }
+
   void _save() {
     final draft = TransactionDraft(
       type: _type.value,
       amount: _amount,
-      note: _noteController.text.trim(),
+      note: _noteC.text.trim(),
       category: _category.value!,
       timestamp: _time,
       fromReceipt: _fromReceipt,
@@ -281,6 +295,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final loader = widget.suggestionsFor;
 
     return _KeyboardPadding(
       child: Column(
@@ -288,6 +303,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         children: [
           Flexible(
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -302,6 +318,16 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   ),
                   const SizedBox(height: 14),
 
+                  // Tambah cepat: 5 saran teratas dari riwayat, scroll horizontal.
+                  if (loader != null && widget.onQuickAdd != null)
+                    ValueListenableBuilder<TransactionType>(
+                      valueListenable: _type,
+                      builder: (_, type, _) => QuickAddBar(
+                        suggestions: loader(type, ''),
+                        onSelected: _quickAdd,
+                      ),
+                    ),
+
                   Align(
                     alignment: Alignment.centerLeft,
                     child: _DateChip(
@@ -312,7 +338,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   const SizedBox(height: 8),
 
                   _AmountField(
-                    controller: _amountController,
+                    controller: _amountC,
                     onUserEdit: () {
                       if (_fromReceipt) setState(() => _fromReceipt = false);
                     },
@@ -333,7 +359,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           )
                         : const SizedBox(width: double.infinity),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: _sectionGap),
 
                   _ReceiptCard(
                     receipt: _receipt,
@@ -342,14 +368,17 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         setState(() => _savePhoto = !_savePhoto),
                     onScan: widget.onScanReceiptPressed == null ? null : _scan,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: _sectionGap),
 
-                  // Catatan: satu-satunya kolom berbingkai.
+                  // Catatan + autocomplete dari riwayat.
                   TextField(
-                    controller: _noteController,
+                    controller: _noteC,
+                    focusNode: _noteFocus,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.done,
                     maxLength: 100,
+                    // Ruang ekstra agar daftar saran ikut terlihat di atas keyboard.
+                    scrollPadding: const EdgeInsets.only(bottom: 240),
                     style: const TextStyle(fontSize: 14.5),
                     decoration: InputDecoration(
                       labelText: 'Catatan (opsional)',
@@ -363,6 +392,26 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                       ),
                       enabledBorder: _outline(cs.outlineVariant),
                       focusedBorder: _outline(cs.primary, 1.5),
+                    ),
+                  ),
+                  AnimatedSize(
+                    duration: _fast,
+                    curve: Curves.easeOut,
+                    alignment: Alignment.topCenter,
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([_noteC, _noteFocus, _type]),
+                      builder: (_, _) {
+                        final query = _noteC.text.trim();
+                        if (loader == null ||
+                            !_noteFocus.hasFocus ||
+                            query.isEmpty) {
+                          return const SizedBox(width: double.infinity);
+                        }
+                        return NoteSuggestionList(
+                          suggestions: loader(_type.value, query),
+                          onSelected: _applySuggestion,
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -383,9 +432,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         key: ValueKey(type),
                         valueListenable: _category,
                         builder: (_, selected, _) => _CategoryGrid(
-                          categories: type == TransactionType.expense
-                              ? expenseCategories
-                              : incomeCategories,
+                          categories: categoriesFor(type),
                           selected: selected,
                           onSelected: (c) {
                             HapticFeedback.selectionClick();
@@ -406,7 +453,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             child: SizedBox(
               width: double.infinity,
               child: ListenableBuilder(
-                listenable: Listenable.merge([_amountController, _category]),
+                listenable: Listenable.merge([_amountC, _category]),
                 builder: (_, _) => FilledButton(
                   onPressed: (_amount > 0 && _category.value != null)
                       ? _save
@@ -427,6 +474,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         borderSide: BorderSide(color: color, width: width),
       );
 }
+
+const _sectionGap = 16.0;
 
 // ───────────────────────── Bagian kecil ─────────────────────────
 
@@ -475,7 +524,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Nominal: tidak auto-fokus. Hanya field ini yang dibangun ulang saat mengetik.
+/// Nominal: auto-fokus saat sheet dibuka. Hanya field ini yang dibangun ulang saat mengetik.
 class _AmountField extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onUserEdit;
@@ -513,6 +562,7 @@ class _AmountField extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: controller,
+                autofocus: true,
                 keyboardType: TextInputType.number,
                 inputFormatters: _amountFormatters,
                 cursorColor: cs.primary,
@@ -800,7 +850,8 @@ class _TypeToggle extends StatelessWidget {
   }
 }
 
-/// Grid 4 kolom x 2 baris, dibuat dari Row biasa (lebih ringan daripada GridView).
+/// Grid kategori adaptif: 4 kolom di HP, semua sebaris di tablet/landscape.
+/// Dibuat dari Row biasa (lebih ringan daripada GridView).
 class _CategoryGrid extends StatelessWidget {
   final List<TransactionCategory> categories;
   final TransactionCategory? selected;
@@ -812,28 +863,36 @@ class _CategoryGrid extends StatelessWidget {
     required this.onSelected,
   });
 
-  Widget _row(List<TransactionCategory> items) => Row(
-    children: [
-      for (final c in items)
-        Expanded(
-          child: _CategoryItem(
-            category: c,
-            active: c.id == selected?.id,
-            onTap: () => onSelected(c),
-          ),
-        ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: Column(
-        children: [
-          _row(categories.sublist(0, 4)),
-          const SizedBox(height: 12),
-          _row(categories.sublist(4)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final columns = box.maxWidth >= 440 ? 8 : 4;
+          final rows = <Widget>[];
+          for (var i = 0; i < categories.length; i += columns) {
+            final slice = categories.skip(i).take(columns).toList();
+            if (rows.isNotEmpty) rows.add(const SizedBox(height: 12));
+            rows.add(
+              Row(
+                children: [
+                  for (final c in slice)
+                    Expanded(
+                      child: _CategoryItem(
+                        category: c,
+                        active: c.id == selected?.id,
+                        onTap: () => onSelected(c),
+                      ),
+                    ),
+                  // Sel kosong agar baris terakhir tetap sejajar dengan kolom di atasnya.
+                  for (var k = slice.length; k < columns; k++)
+                    const Expanded(child: SizedBox.shrink()),
+                ],
+              ),
+            );
+          }
+          return Column(children: rows);
+        },
       ),
     );
   }

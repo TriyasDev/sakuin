@@ -7,6 +7,10 @@ import '../../history/screens/history_screen.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../transaction/widgets/add_transaction_sheet.dart';
 import '../../statistics/screens/statistics_screen.dart';
+import '../../transaction/models/transaction_suggestion.dart';
+import '../../transaction/providers/transaction_provider.dart';
+import '../../transaction/providers/transaction_scope.dart';
+import '../../transaction/widgets/transaction_detail_sheet.dart';
 import 'home_tab.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -119,22 +123,68 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _openAddSheet() {
+    final tx = TransactionScope.read(context);
     showAddTransactionSheet(
       context,
       onScanReceiptPressed: _scanReceipt,
-      onSave: (draft) {
-        final type = draft.type == TransactionType.expense
-            ? 'Pengeluaran'
-            : 'Pemasukan';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '$type Rp ${formatThousands(draft.amount)} • ${draft.category.label} tersimpan',
-            ),
-          ),
-        );
-      },
+      suggestionsFor: (type, query) => tx.suggestionsFor(type, query: query),
+      onQuickAdd: (s) => _quickAdd(tx, s),
+      onSave: (draft) => _saveDraft(tx, draft),
     );
+  }
+
+  Future<void> _saveDraft(
+    TransactionProvider tx,
+    TransactionDraft draft,
+  ) async {
+    await tx.create(
+      type: draft.type,
+      amount: draft.amount,
+      title: draft.note.isEmpty ? draft.category.label : draft.note,
+      category: draft.category.label,
+      time: draft.timestamp,
+    );
+    if (!mounted) return;
+    _showSaved(
+      '${draft.category.label} Rp ${formatThousands(draft.amount)} tersimpan',
+    );
+  }
+
+  Future<void> _quickAdd(
+    TransactionProvider tx,
+    TransactionSuggestion s,
+  ) async {
+    final item = await tx.create(
+      type: s.type,
+      amount: s.amount,
+      title: s.label,
+      category: s.category,
+      wallet: s.wallet,
+    );
+    if (!mounted) return;
+    _showSaved(
+      '${item.title} • ${formatRupiah(item.amount)} tersimpan',
+      onEdit: () => showTransactionDetailSheet(
+        context,
+        item: item,
+        onSave: tx.update,
+        onDelete: () => tx.remove(item.id),
+      ),
+    );
+  }
+
+  void _showSaved(String message, {VoidCallback? onEdit}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(message),
+          action: onEdit == null
+              ? null
+              : SnackBarAction(label: 'Edit', onPressed: onEdit),
+        ),
+      );
   }
 
   // DEMO sementara: pura-pura hasil scan agar tampilan "terisi" bisa dicoba.
