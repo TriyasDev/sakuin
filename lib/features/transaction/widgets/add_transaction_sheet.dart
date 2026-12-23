@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +8,7 @@ import '../../../shared/models/transaction_model.dart';
 import '../models/transaction_category.dart';
 import '../models/transaction_suggestion.dart';
 import 'note_suggestion_list.dart';
-import 'quick_add_bar.dart';
+import 'receipt_field.dart';
 
 // ─────────────────────────── Data ───────────────────────────
 
@@ -15,7 +17,8 @@ import 'quick_add_bar.dart';
 class ReceiptScan {
   final int? amount;
   final ImageProvider? image;
-  const ReceiptScan({this.amount, this.image});
+  final String? path; // lokasi file foto
+  const ReceiptScan({this.amount, this.image, this.path});
 }
 
 /// Hasil form yang dikirim lewat onSave.
@@ -27,6 +30,7 @@ class TransactionDraft {
   final DateTime timestamp;
   final bool fromReceipt; // nominal diisi dari nota
   final bool savePhoto; // foto nota ikut disimpan
+  final String? receiptPath; // terisi jika foto disimpan
 
   const TransactionDraft({
     required this.type,
@@ -36,6 +40,7 @@ class TransactionDraft {
     required this.timestamp,
     required this.fromReceipt,
     required this.savePhoto,
+    this.receiptPath,
   });
 
   Map<String, Object?> toMap() => {
@@ -46,6 +51,7 @@ class TransactionDraft {
     'timestamp': timestamp.toIso8601String(),
     'fromReceipt': fromReceipt,
     'savePhoto': savePhoto,
+    'receiptPath': receiptPath,
   };
 }
 
@@ -142,10 +148,45 @@ Future<void> showAddTransactionSheet(
   );
 }
 
-// ───────────────────────── Sheet ─────────────────────────
+// ───────────────────────── Gaya bersama ─────────────────────────
 
 const _fast = Duration(milliseconds: 200);
+const _radius = 14.0;
+const _sectionGap = 16.0;
+const _fieldText = TextStyle(fontSize: 14.5);
 final _amountFormatters = <TextInputFormatter>[_ThousandsFormatter()];
+
+/// Satu gaya untuk Nominal, Catatan, dan Waktu. Semua border diisi agar
+/// tidak mewarisi border dari inputDecorationTheme.
+InputDecoration _fieldDecoration(
+  ColorScheme cs,
+  String label, {
+  String? hint,
+  String? prefix,
+}) {
+  OutlineInputBorder line(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(_radius),
+        borderSide: BorderSide(color: color, width: width),
+      );
+  final muted = _fieldText.copyWith(color: cs.onSurfaceVariant);
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    hintStyle: muted,
+    prefixText: prefix,
+    prefixStyle: muted,
+    floatingLabelBehavior: FloatingLabelBehavior.always,
+    counterText: '',
+    filled: false,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: line(cs.outlineVariant),
+    enabledBorder: line(cs.outlineVariant),
+    focusedBorder: line(cs.primary, 1.5),
+  );
+}
+
+// ───────────────────────── Sheet ─────────────────────────
 
 class AddTransactionSheet extends StatefulWidget {
   final ValueChanged<TransactionDraft> onSave;
@@ -181,11 +222,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   ReceiptScan? _receipt;
   bool _savePhoto = true;
   bool _fromReceipt = false;
+  bool _autoFilled = false;
+  String _lastAutofilled = '';
 
   @override
   void initState() {
     super.initState();
     final r = widget.initialReceipt;
+    _noteC.addListener(_autofillDariCatatan);
     if (r != null) _applyReceipt(r);
   }
 
@@ -195,6 +239,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     if (r.amount != null) {
       _amountC.text = formatThousands(r.amount!);
       _fromReceipt = true;
+      _autoFilled = false; // hasil scan tidak boleh ditimpa saran
+    } else {
+      _fromReceipt = false;
     }
   }
 
@@ -203,6 +250,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   @override
   void dispose() {
     _amountC.dispose();
+    _noteC.removeListener(_autofillDariCatatan);
     _noteC.dispose();
     _noteFocus.dispose();
     _type.dispose();
@@ -214,14 +262,33 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     if (t == _type.value) return;
     HapticFeedback.selectionClick();
     _category.value = null; // daftar kategori berganti
+    _lastAutofilled = '';
+    _autoFilled = false;
     _type.value = t;
   }
 
   Future<void> _scan() async {
     FocusScope.of(context).unfocus();
-    final result = await widget.onScanReceiptPressed?.call();
+    final custom = widget.onScanReceiptPressed;
+    final ReceiptScan? result;
+    if (custom != null) {
+      result = await custom();
+    } else {
+      final path = await pickReceiptPhoto(context);
+      result = path == null
+          ? null
+          : ReceiptScan(image: FileImage(File(path)), path: path);
+    }
     if (result == null || !mounted) return;
-    setState(() => _applyReceipt(result));
+    final scan = result;
+    setState(() => _applyReceipt(scan));
+  }
+
+  void _removeReceipt() {
+    setState(() {
+      _receipt = null;
+      _fromReceipt = false;
+    });
   }
 
   Future<void> _pickDateTime() async {
@@ -252,29 +319,48 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     });
   }
 
-  /// Chip "Tambah cepat": tutup sheet, lalu pemanggil langsung menyimpan.
-  void _quickAdd(TransactionSuggestion s) {
-    HapticFeedback.mediumImpact();
-    Navigator.of(context).pop();
-    widget.onQuickAdd?.call(s);
+  void _isi(TransactionSuggestion s) {
+    final category = findCategory(_type.value, s.category);
+    if (category != null) _category.value = category;
+    setState(() {
+      _amountC.text = formatThousands(s.amount);
+      _fromReceipt = false;
+      _autoFilled = true;
+    });
   }
 
-  /// Autocomplete catatan: isi catatan + kategori (+ nominal jika kosong).
   void _applySuggestion(TransactionSuggestion s) {
     HapticFeedback.selectionClick();
+    _lastAutofilled = s.label.toLowerCase();
     _noteC.value = TextEditingValue(
       text: s.label,
       selection: TextSelection.collapsed(offset: s.label.length),
     );
-    final category = findCategory(_type.value, s.category);
-    if (category != null) _category.value = category;
-    if (_amount == 0) {
-      setState(() {
-        _amountC.text = formatThousands(s.amount);
-        _fromReceipt = false;
-      });
-    }
+    _isi(s);
     FocusScope.of(context).unfocus();
+  }
+
+  void _autofillDariCatatan() {
+    final loader = widget.suggestionsFor;
+    final q = _noteC.text.trim().toLowerCase();
+    if (loader == null || q.isEmpty) {
+      _lastAutofilled = '';
+      return;
+    }
+    if (q == _lastAutofilled) return;
+
+    final cocok = loader(
+      _type.value,
+      q,
+    ).where((s) => s.label.toLowerCase() == q).firstOrNull;
+    if (cocok == null) return; // catatan baru: biarkan kosong
+
+    final sudahManual =
+        (_amount != 0 || _category.value != null) && !_autoFilled;
+    if (sudahManual) return;
+
+    _lastAutofilled = q;
+    _isi(cocok);
   }
 
   void _save() {
@@ -286,6 +372,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       timestamp: _time,
       fromReceipt: _fromReceipt,
       savePhoto: _receipt != null && _savePhoto,
+      receiptPath: _savePhoto ? _receipt?.path : null,
     );
     Navigator.of(context).pop();
     widget.onSave(draft);
@@ -316,105 +403,85 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     builder: (_, type, _) =>
                         _TypeToggle(value: type, onChanged: _setType),
                   ),
-                  const SizedBox(height: 14),
-
-                  // Tambah cepat: 5 saran teratas dari riwayat, scroll horizontal.
-                  if (loader != null && widget.onQuickAdd != null)
-                    ValueListenableBuilder<TransactionType>(
-                      valueListenable: _type,
-                      builder: (_, type, _) => QuickAddBar(
-                        suggestions: loader(type, ''),
-                        onSelected: _quickAdd,
-                      ),
-                    ),
-
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: _DateChip(
-                      label: formatDateTimeId(_time),
-                      onTap: _pickDateTime,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: _sectionGap),
 
                   _AmountField(
                     controller: _amountC,
+                    fromReceipt: _fromReceipt,
                     onUserEdit: () {
+                      _autoFilled = false;
                       if (_fromReceipt) setState(() => _fromReceipt = false);
                     },
                   ),
-                  AnimatedSize(
-                    duration: _fast,
-                    curve: Curves.easeOut,
-                    alignment: Alignment.topLeft,
-                    child: _fromReceipt
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              'Terisi otomatis dari nota',
-                              style: tt.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          )
-                        : const SizedBox(width: double.infinity),
-                  ),
                   const SizedBox(height: _sectionGap),
 
-                  _ReceiptCard(
-                    receipt: _receipt,
+                  ReceiptField(
+                    decoration: _fieldDecoration(cs, 'Bukti Nota'),
+                    textStyle: _fieldText,
+                    image: _receipt?.image,
+                    hasReceipt: _receipt != null,
                     savePhoto: _savePhoto,
+                    onPick: _scan,
                     onToggleSave: () =>
                         setState(() => _savePhoto = !_savePhoto),
-                    onScan: widget.onScanReceiptPressed == null ? null : _scan,
+                    onRemove: _removeReceipt,
                   ),
                   const SizedBox(height: _sectionGap),
 
-                  // Catatan + autocomplete dari riwayat.
-                  TextField(
-                    controller: _noteC,
-                    focusNode: _noteFocus,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.done,
-                    maxLength: 100,
-                    // Ruang ekstra agar daftar saran ikut terlihat di atas keyboard.
-                    scrollPadding: const EdgeInsets.only(bottom: 240),
-                    style: const TextStyle(fontSize: 14.5),
-                    decoration: InputDecoration(
-                      labelText: 'Catatan (opsional)',
-                      hintText: 'Contoh: Makan siang di warung',
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      counterText: '',
-                      filled: false,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      enabledBorder: _outline(cs.outlineVariant),
-                      focusedBorder: _outline(cs.primary, 1.5),
-                    ),
-                  ),
+                  // Catatan + autocomplete dari riwayat
                   AnimatedSize(
                     duration: _fast,
                     curve: Curves.easeOut,
                     alignment: Alignment.topCenter,
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([_noteC, _noteFocus, _type]),
-                      builder: (_, _) {
-                        final query = _noteC.text.trim();
-                        if (loader == null ||
-                            !_noteFocus.hasFocus ||
-                            query.isEmpty) {
-                          return const SizedBox(width: double.infinity);
-                        }
-                        return NoteSuggestionList(
-                          suggestions: loader(_type.value, query),
-                          onSelected: _applySuggestion,
-                        );
-                      },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Jarak untuk label melayang agar tidak terpotong.
+                        const SizedBox(height: 4),
+                        TextField(
+                          controller: _noteC,
+                          focusNode: _noteFocus,
+                          autofocus: true,
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.done,
+                          maxLength: 100,
+                          scrollPadding: const EdgeInsets.only(bottom: 240),
+                          style: const TextStyle(fontSize: 14.5),
+                          decoration: _fieldDecoration(
+                            cs,
+                            'Catatan (opsional)',
+                            hint: 'Contoh: Makan siang di warung',
+                          ),
+                        ),
+                        ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _noteC,
+                            _noteFocus,
+                            _type,
+                          ]),
+                          builder: (_, _) {
+                            final query = _noteC.text.trim();
+                            if (loader == null ||
+                                !_noteFocus.hasFocus ||
+                                query.isEmpty) {
+                              return const SizedBox(width: double.infinity);
+                            }
+                            return NoteSuggestionList(
+                              suggestions: loader(_type.value, query),
+                              onSelected: _applySuggestion,
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: _sectionGap),
+
+                  _DateField(
+                    label: formatDateTimeId(_time),
+                    onTap: _pickDateTime,
+                  ),
+                  const SizedBox(height: _sectionGap),
 
                   Text(
                     'Kategori',
@@ -436,6 +503,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           selected: selected,
                           onSelected: (c) {
                             HapticFeedback.selectionClick();
+                            _autoFilled = false;
                             _category.value = c;
                           },
                         ),
@@ -455,6 +523,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               child: ListenableBuilder(
                 listenable: Listenable.merge([_amountC, _category]),
                 builder: (_, _) => FilledButton(
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(_radius),
+                    ),
+                  ),
                   onPressed: (_amount > 0 && _category.value != null)
                       ? _save
                       : null,
@@ -467,15 +540,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       ),
     );
   }
-
-  OutlineInputBorder _outline(Color color, [double width = 1]) =>
-      OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: color, width: width),
-      );
 }
-
-const _sectionGap = 16.0;
 
 // ───────────────────────── Bagian kecil ─────────────────────────
 
@@ -524,227 +589,58 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Nominal: auto-fokus saat sheet dibuka. Hanya field ini yang dibangun ulang saat mengetik.
+/// Nominal: gaya sama persis dengan Catatan.
 class _AmountField extends StatelessWidget {
   final TextEditingController controller;
+  final bool fromReceipt;
   final VoidCallback onUserEdit;
 
-  const _AmountField({required this.controller, required this.onUserEdit});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final len = controller.text.length;
-        final size = len <= 9 ? 34.0 : (len <= 13 ? 28.0 : 22.0);
-        final style = TextStyle(
-          fontSize: size,
-          height: 1.2,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.8,
-          color: cs.onSurface,
-        );
-
-        return Row(
-          children: [
-            Text(
-              'Rp',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: _amountFormatters,
-                cursorColor: cs.primary,
-                style: style,
-                decoration: InputDecoration.collapsed(
-                  hintText: '0',
-                  hintStyle: style.copyWith(
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-                  ),
-                ),
-                onChanged: (_) => onUserEdit(),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Chip waktu: ikon kalender + teks + panah dropdown.
-class _DateChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _DateChip({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surfaceContainerLow,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.edit_calendar_outlined,
-                size: 16,
-                color: cs.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: cs.onSurface,
-                ),
-              ),
-              Icon(
-                Icons.arrow_drop_down_rounded,
-                size: 20,
-                color: cs.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Kartu Bukti Nota (tanpa bingkai): kosong = ajakan Scan Nota,
-/// terisi = thumbnail + Simpan Foto + Scan Ulang.
-class _ReceiptCard extends StatelessWidget {
-  final ReceiptScan? receipt;
-  final bool savePhoto;
-  final VoidCallback onToggleSave;
-  final VoidCallback? onScan;
-
-  const _ReceiptCard({
-    required this.receipt,
-    required this.savePhoto,
-    required this.onToggleSave,
-    required this.onScan,
+  const _AmountField({
+    required this.controller,
+    required this.fromReceipt,
+    required this.onUserEdit,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final filled = receipt != null;
 
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      inputFormatters: _amountFormatters,
+      style: _fieldText,
+      decoration: _fieldDecoration(
+        cs,
+        fromReceipt ? 'Nominal (terisi otomatis dari nota)' : 'Nominal',
+        hint: '0',
+        prefix: 'Rp ',
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 48,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: filled ? cs.primary.withValues(alpha: 0.12) : cs.surface,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: filled && receipt!.image != null
-                ? Image(image: receipt!.image!, fit: BoxFit.cover)
-                : Icon(
-                    filled
-                        ? Icons.receipt_long_rounded
-                        : Icons.document_scanner_outlined,
-                    size: 20,
-                    color: filled ? cs.primary : cs.onSurfaceVariant,
-                  ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bukti Nota',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                if (filled)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onToggleSave,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          savePhoto
-                              ? Icons.check_circle_rounded
-                              : Icons.circle_outlined,
-                          size: 15,
-                          color: savePhoto ? cs.primary : cs.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Simpan Foto',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Text(
-                    'Belum ada nota',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          TextButton.icon(
-            onPressed: onScan,
-            icon: const Icon(Icons.photo_camera_outlined, size: 16),
-            label: Text(filled ? 'Scan Ulang' : 'Scan Nota'),
-            style: TextButton.styleFrom(
-              backgroundColor: cs.surface,
-              foregroundColor: cs.onSurface,
-              disabledForegroundColor: cs.onSurfaceVariant,
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: const StadiumBorder(),
-            ),
-          ),
-        ],
+      onChanged: (_) => onUserEdit(),
+    );
+  }
+}
+
+/// Waktu: tampil seperti field, ketuk untuk memilih tanggal & jam.
+class _DateField extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _DateField({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(_radius),
+      onTap: onTap,
+      child: InputDecorator(
+        decoration: _fieldDecoration(cs, 'Waktu').copyWith(
+          suffixIcon: const Icon(Icons.edit_calendar_outlined, size: 18),
+        ),
+        child: Text(label, style: const TextStyle(fontSize: 14.5)),
       ),
     );
   }
@@ -850,7 +746,7 @@ class _TypeToggle extends StatelessWidget {
   }
 }
 
-/// Grid kategori adaptif: 4 kolom di HP, semua sebaris di tablet/landscape.
+/// Grid kategori adaptif: 4 kolom di HP, 8 kolom di tablet/landscape.
 /// Dibuat dari Row biasa (lebih ringan daripada GridView).
 class _CategoryGrid extends StatelessWidget {
   final List<TransactionCategory> categories;
@@ -884,7 +780,7 @@ class _CategoryGrid extends StatelessWidget {
                         onTap: () => onSelected(c),
                       ),
                     ),
-                  // Sel kosong agar baris terakhir tetap sejajar dengan kolom di atasnya.
+                  // Sel kosong agar baris terakhir tetap sejajar.
                   for (var k = slice.length; k < columns; k++)
                     const Expanded(child: SizedBox.shrink()),
                 ],
