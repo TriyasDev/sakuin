@@ -32,9 +32,9 @@ Future<String?> pickReceiptPhoto(BuildContext context) async {
     // Diperkecil agar hemat memori dan penyimpanan.
     final file = await ImagePicker().pickImage(
       source: source,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 80,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      imageQuality: 90,
     );
     return file?.path;
   } on PlatformException {

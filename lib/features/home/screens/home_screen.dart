@@ -126,7 +126,6 @@ class _HomeScreenState extends State<HomeScreen>
     final tx = TransactionScope.read(context);
     showAddTransactionSheet(
       context,
-      onScanReceiptPressed: _scanReceipt,
       suggestionsFor: (type, query) => tx.suggestionsFor(type, query: query),
       onQuickAdd: (s) => _quickAdd(tx, s),
       onSave: (draft) => _saveDraft(tx, draft),
@@ -185,12 +184,6 @@ class _HomeScreenState extends State<HomeScreen>
               : SnackBarAction(label: 'Edit', onPressed: onEdit),
         ),
       );
-  }
-
-  // DEMO sementara: pura-pura hasil scan agar tampilan "terisi" bisa dicoba.
-  // Nanti ganti dengan kamera + pembacaan nota sungguhan.
-  Future<ReceiptScan?> _scanReceipt() async {
-    return const ReceiptScan(amount: 35000);
   }
 
   @override

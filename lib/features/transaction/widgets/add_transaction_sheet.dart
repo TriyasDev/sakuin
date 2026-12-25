@@ -9,6 +9,7 @@ import '../models/transaction_category.dart';
 import '../models/transaction_suggestion.dart';
 import 'note_suggestion_list.dart';
 import 'receipt_field.dart';
+import 'receipt_reader.dart';
 
 // ─────────────────────────── Data ───────────────────────────
 
@@ -241,6 +242,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       _fromReceipt = true;
       _autoFilled = false; // hasil scan tidak boleh ditimpa saran
     } else {
+      if (_fromReceipt) _amountC.clear(); // buang angka dari nota lama
       _fromReceipt = false;
     }
   }
@@ -277,7 +279,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       final path = await pickReceiptPhoto(context);
       result = path == null
           ? null
-          : ReceiptScan(image: FileImage(File(path)), path: path);
+          : ReceiptScan(
+              amount: await readReceiptTotal(path),
+              image: FileImage(File(path)),
+              path: path,
+            );
     }
     if (result == null || !mounted) return;
     final scan = result;
@@ -441,7 +447,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                         TextField(
                           controller: _noteC,
                           focusNode: _noteFocus,
-                          autofocus: true,
+                          autofocus: false,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.done,
                           maxLength: 100,
