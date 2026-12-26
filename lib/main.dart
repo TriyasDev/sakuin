@@ -10,6 +10,7 @@ import 'features/transaction/providers/transaction_provider.dart';
 import 'features/transaction/providers/transaction_scope.dart';
 import 'features/transaction/repositories/transaction_repository.dart';
 import 'features/transaction/repositories/transaction_seed.dart';
+import 'features/transaction/repositories/receipt_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,9 @@ Future<void> main() async {
   if (kDebugMode && await repository.isEmpty()) {
     await repository.upsertAll(demoTransactions());
   }
+
+  await ReceiptStorage.init();
+  await ReceiptStorage.cleanup(await repository.receiptNames());
 
   runApp(SakuinApp(transactions: TransactionProvider(repository)));
 }

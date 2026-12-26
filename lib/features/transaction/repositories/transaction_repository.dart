@@ -37,12 +37,18 @@ class TransactionRepository {
   Future<void> delete(String id) =>
       (_db.delete(_db.transactionRecords)..where((t) => t.id.equals(id))).go();
 
+  Future<Set<String>> receiptNames() async {
+    final rows = await _db.select(_db.transactionRecords).get();
+    return rows.map((r) => r.receipt).nonNulls.toSet();
+  }
+
   static TransactionItem _toItem(TransactionRecord r) => TransactionItem(
     id: r.id,
     title: r.title,
     note: r.note,
     category: r.category,
     wallet: r.wallet,
+    receipt: r.receipt,
     icon: iconForCategory(r.category),
     amount: r.amount,
     type: TransactionType.values.asNameMap()[r.type] ?? TransactionType.expense,
@@ -54,6 +60,7 @@ class TransactionRepository {
         id: i.id,
         title: i.title,
         category: i.category,
+        receipt: Value(i.receipt),
         amount: i.amount,
         type: i.type.name,
         time: i.time,

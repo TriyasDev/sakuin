@@ -11,6 +11,7 @@ class TransactionRecords extends Table {
   TextColumn get wallet => text().withDefault(const Constant('Utama'))();
   IntColumn get amount => integer()();
   TextColumn get type => text()();
+  TextColumn get receipt => text().nullable()();
   DateTimeColumn get time => dateTime()();
 
   @override
@@ -23,5 +24,14 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'sakuin'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(transactionRecords, transactionRecords.receipt);
+      }
+    },
+  );
 }

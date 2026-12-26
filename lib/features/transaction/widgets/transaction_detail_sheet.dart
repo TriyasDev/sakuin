@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
-
+import 'receipt_view.dart';
 
 Future<void> showTransactionDetailSheet(
   BuildContext context, {
@@ -19,11 +19,8 @@ Future<void> showTransactionDetailSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (_) => _TransactionDetailSheet(
-      item: item,
-      onSave: onSave,
-      onDelete: onDelete,
-    ),
+    builder: (_) =>
+        _TransactionDetailSheet(item: item, onSave: onSave, onDelete: onDelete),
   );
 }
 
@@ -57,7 +54,9 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
     super.initState();
     _titleController = TextEditingController(text: widget.item.title);
     _noteController = TextEditingController(text: widget.item.note);
-    _amountController = TextEditingController(text: widget.item.amount.toString());
+    _amountController = TextEditingController(
+      text: widget.item.amount.toString(),
+    );
     _type = widget.item.type;
     _wallet = _walletOptions.contains(widget.item.wallet)
         ? widget.item.wallet
@@ -78,7 +77,10 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
   void _saveChanges() {
     final newTitle = _titleController.text.trim();
     final newAmount =
-        int.tryParse(_amountController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+        int.tryParse(
+          _amountController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+        ) ??
+        0;
     if (newTitle.isEmpty || newAmount <= 0) return;
 
     final result = widget.item.copyWith(
@@ -190,6 +192,10 @@ class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
                 if (v != null) setState(() => _wallet = v);
               },
             ),
+
+            if (widget.item.receipt != null)
+              ReceiptView(fileName: widget.item.receipt!),
+
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _saveChanges,

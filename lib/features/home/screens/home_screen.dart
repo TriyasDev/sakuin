@@ -11,6 +11,7 @@ import '../../transaction/models/transaction_suggestion.dart';
 import '../../transaction/providers/transaction_provider.dart';
 import '../../transaction/providers/transaction_scope.dart';
 import '../../transaction/widgets/transaction_detail_sheet.dart';
+import '../../transaction/repositories/receipt_storage.dart';
 import 'home_tab.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -46,45 +47,48 @@ class _HomeScreenState extends State<HomeScreen>
     ),
   ];
 
-  // Dummy data rapi — tinggal ganti dengan State Management / Repository nanti
-  static const _dummySummary = FinanceSummary(
-    periodLabel: 'Des 2026',
-    totalBalance: 4250000,
-    totalIncome: 6800000,
-    totalExpense: 2550000,
-    budgetLimit: 4000000,
-    budgetUsed: 2550000,
-  );
+  static const _budgetLimit = 4000000;
 
-  static final _dummyTransactions = <TransactionItem>[
-    TransactionItem(
-      id: 'tx-1',
-      title: 'Makan Siang',
-      category: 'Makanan',
-      icon: Icons.ramen_dining_outlined,
-      amount: 35000,
-      type: TransactionType.expense,
-      time: DateTime(2026, 12, 11, 14, 8),
-    ),
-    TransactionItem(
-      id: 'tx-2',
-      title: 'Bensin Motor',
-      category: 'Transport',
-      icon: Icons.directions_car_outlined,
-      amount: 25000,
-      type: TransactionType.expense,
-      time: DateTime(2026, 12, 11, 9, 15),
-    ),
-    TransactionItem(
-      id: 'tx-3',
-      title: 'Belanja Bulanan',
-      category: 'Belanja',
-      icon: Icons.shopping_bag_outlined,
-      amount: 420000,
-      type: TransactionType.expense,
-      time: DateTime(2026, 11, 28, 16, 45),
-    ),
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
+
+  FinanceSummary _summarize(List<TransactionItem> items) {
+    final now = DateTime.now();
+    var balance = 0, income = 0, expense = 0;
+
+    for (final item in items) {
+      final thisMonth =
+          item.time.year == now.year && item.time.month == now.month;
+      if (item.type == TransactionType.income) {
+        balance += item.amount;
+        if (thisMonth) income += item.amount;
+      } else if (item.type == TransactionType.expense) {
+        balance -= item.amount;
+        if (thisMonth) expense += item.amount;
+      }
+    }
+
+    return FinanceSummary(
+      periodLabel: '${_months[now.month - 1]} ${now.year}',
+      totalBalance: balance,
+      totalIncome: income,
+      totalExpense: expense,
+      budgetLimit: _budgetLimit,
+      budgetUsed: expense,
+    );
+  }
 
   int _index = 0;
 
@@ -136,16 +140,21 @@ class _HomeScreenState extends State<HomeScreen>
     TransactionProvider tx,
     TransactionDraft draft,
   ) async {
+    final photo = draft.receiptPath;
+    final receipt = photo == null ? null : await ReceiptStorage.save(photo);
     await tx.create(
       type: draft.type,
       amount: draft.amount,
+      receipt: receipt,
       title: draft.note.isEmpty ? draft.category.label : draft.note,
       category: draft.category.label,
       time: draft.timestamp,
     );
     if (!mounted) return;
     _showSaved(
-      '${draft.category.label} Rp ${formatThousands(draft.amount)} tersimpan',
+      photo != null && receipt == null
+          ? 'Tersimpan, tetapi foto nota gagal disimpan'
+          : '${draft.category.label} Rp ${formatThousands(draft.amount)} tersimpan',
     );
   }
 
@@ -190,6 +199,9 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
 
+    final items = [...TransactionScope.of(context).items]
+      ..sort((a, b) => b.time.compareTo(a.time));
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
@@ -203,8 +215,8 @@ class _HomeScreenState extends State<HomeScreen>
               children: [
                 HomeTab(
                   userName: _nameFromEmail,
-                  summary: _dummySummary,
-                  transactions: _dummyTransactions,
+                  summary: _summarize(items),
+                  transactions: items.take(3).toList(),
                   onSeeAllPressed: () => _selectTab(1),
                 ),
                 _visited.contains(1)

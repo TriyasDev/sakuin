@@ -80,6 +80,17 @@ class $TransactionRecordsTable extends TransactionRecords
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _receiptMeta = const VerificationMeta(
+    'receipt',
+  );
+  @override
+  late final GeneratedColumn<String> receipt = GeneratedColumn<String>(
+    'receipt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _timeMeta = const VerificationMeta('time');
   @override
   late final GeneratedColumn<DateTime> time = GeneratedColumn<DateTime>(
@@ -98,6 +109,7 @@ class $TransactionRecordsTable extends TransactionRecords
     wallet,
     amount,
     type,
+    receipt,
     time,
   ];
   @override
@@ -161,6 +173,12 @@ class $TransactionRecordsTable extends TransactionRecords
     } else if (isInserting) {
       context.missing(_typeMeta);
     }
+    if (data.containsKey('receipt')) {
+      context.handle(
+        _receiptMeta,
+        receipt.isAcceptableOrUnknown(data['receipt']!, _receiptMeta),
+      );
+    }
     if (data.containsKey('time')) {
       context.handle(
         _timeMeta,
@@ -206,6 +224,10 @@ class $TransactionRecordsTable extends TransactionRecords
         DriftSqlType.string,
         data['${effectivePrefix}type'],
       )!,
+      receipt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receipt'],
+      ),
       time: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}time'],
@@ -228,6 +250,7 @@ class TransactionRecord extends DataClass
   final String wallet;
   final int amount;
   final String type;
+  final String? receipt;
   final DateTime time;
   const TransactionRecord({
     required this.id,
@@ -237,6 +260,7 @@ class TransactionRecord extends DataClass
     required this.wallet,
     required this.amount,
     required this.type,
+    this.receipt,
     required this.time,
   });
   @override
@@ -249,6 +273,9 @@ class TransactionRecord extends DataClass
     map['wallet'] = Variable<String>(wallet);
     map['amount'] = Variable<int>(amount);
     map['type'] = Variable<String>(type);
+    if (!nullToAbsent || receipt != null) {
+      map['receipt'] = Variable<String>(receipt);
+    }
     map['time'] = Variable<DateTime>(time);
     return map;
   }
@@ -262,6 +289,9 @@ class TransactionRecord extends DataClass
       wallet: Value(wallet),
       amount: Value(amount),
       type: Value(type),
+      receipt: receipt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receipt),
       time: Value(time),
     );
   }
@@ -279,6 +309,7 @@ class TransactionRecord extends DataClass
       wallet: serializer.fromJson<String>(json['wallet']),
       amount: serializer.fromJson<int>(json['amount']),
       type: serializer.fromJson<String>(json['type']),
+      receipt: serializer.fromJson<String?>(json['receipt']),
       time: serializer.fromJson<DateTime>(json['time']),
     );
   }
@@ -293,6 +324,7 @@ class TransactionRecord extends DataClass
       'wallet': serializer.toJson<String>(wallet),
       'amount': serializer.toJson<int>(amount),
       'type': serializer.toJson<String>(type),
+      'receipt': serializer.toJson<String?>(receipt),
       'time': serializer.toJson<DateTime>(time),
     };
   }
@@ -305,6 +337,7 @@ class TransactionRecord extends DataClass
     String? wallet,
     int? amount,
     String? type,
+    Value<String?> receipt = const Value.absent(),
     DateTime? time,
   }) => TransactionRecord(
     id: id ?? this.id,
@@ -314,6 +347,7 @@ class TransactionRecord extends DataClass
     wallet: wallet ?? this.wallet,
     amount: amount ?? this.amount,
     type: type ?? this.type,
+    receipt: receipt.present ? receipt.value : this.receipt,
     time: time ?? this.time,
   );
   TransactionRecord copyWithCompanion(TransactionRecordsCompanion data) {
@@ -325,6 +359,7 @@ class TransactionRecord extends DataClass
       wallet: data.wallet.present ? data.wallet.value : this.wallet,
       amount: data.amount.present ? data.amount.value : this.amount,
       type: data.type.present ? data.type.value : this.type,
+      receipt: data.receipt.present ? data.receipt.value : this.receipt,
       time: data.time.present ? data.time.value : this.time,
     );
   }
@@ -339,14 +374,24 @@ class TransactionRecord extends DataClass
           ..write('wallet: $wallet, ')
           ..write('amount: $amount, ')
           ..write('type: $type, ')
+          ..write('receipt: $receipt, ')
           ..write('time: $time')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, note, category, wallet, amount, type, time);
+  int get hashCode => Object.hash(
+    id,
+    title,
+    note,
+    category,
+    wallet,
+    amount,
+    type,
+    receipt,
+    time,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -358,6 +403,7 @@ class TransactionRecord extends DataClass
           other.wallet == this.wallet &&
           other.amount == this.amount &&
           other.type == this.type &&
+          other.receipt == this.receipt &&
           other.time == this.time);
 }
 
@@ -369,6 +415,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
   final Value<String> wallet;
   final Value<int> amount;
   final Value<String> type;
+  final Value<String?> receipt;
   final Value<DateTime> time;
   final Value<int> rowid;
   const TransactionRecordsCompanion({
@@ -379,6 +426,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     this.wallet = const Value.absent(),
     this.amount = const Value.absent(),
     this.type = const Value.absent(),
+    this.receipt = const Value.absent(),
     this.time = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -390,6 +438,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     this.wallet = const Value.absent(),
     required int amount,
     required String type,
+    this.receipt = const Value.absent(),
     required DateTime time,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -406,6 +455,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     Expression<String>? wallet,
     Expression<int>? amount,
     Expression<String>? type,
+    Expression<String>? receipt,
     Expression<DateTime>? time,
     Expression<int>? rowid,
   }) {
@@ -417,6 +467,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
       if (wallet != null) 'wallet': wallet,
       if (amount != null) 'amount': amount,
       if (type != null) 'type': type,
+      if (receipt != null) 'receipt': receipt,
       if (time != null) 'time': time,
       if (rowid != null) 'rowid': rowid,
     });
@@ -430,6 +481,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     Value<String>? wallet,
     Value<int>? amount,
     Value<String>? type,
+    Value<String?>? receipt,
     Value<DateTime>? time,
     Value<int>? rowid,
   }) {
@@ -441,6 +493,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
       wallet: wallet ?? this.wallet,
       amount: amount ?? this.amount,
       type: type ?? this.type,
+      receipt: receipt ?? this.receipt,
       time: time ?? this.time,
       rowid: rowid ?? this.rowid,
     );
@@ -470,6 +523,9 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     if (type.present) {
       map['type'] = Variable<String>(type.value);
     }
+    if (receipt.present) {
+      map['receipt'] = Variable<String>(receipt.value);
+    }
     if (time.present) {
       map['time'] = Variable<DateTime>(time.value);
     }
@@ -489,6 +545,7 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
           ..write('wallet: $wallet, ')
           ..write('amount: $amount, ')
           ..write('type: $type, ')
+          ..write('receipt: $receipt, ')
           ..write('time: $time, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -517,6 +574,7 @@ typedef $$TransactionRecordsTableCreateCompanionBuilder =
       Value<String> wallet,
       required int amount,
       required String type,
+      Value<String?> receipt,
       required DateTime time,
       Value<int> rowid,
     });
@@ -529,6 +587,7 @@ typedef $$TransactionRecordsTableUpdateCompanionBuilder =
       Value<String> wallet,
       Value<int> amount,
       Value<String> type,
+      Value<String?> receipt,
       Value<DateTime> time,
       Value<int> rowid,
     });
@@ -574,6 +633,11 @@ class $$TransactionRecordsTableFilterComposer
 
   ColumnFilters<String> get type => $composableBuilder(
     column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get receipt => $composableBuilder(
+    column: $table.receipt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -627,6 +691,11 @@ class $$TransactionRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get receipt => $composableBuilder(
+    column: $table.receipt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get time => $composableBuilder(
     column: $table.time,
     builder: (column) => ColumnOrderings(column),
@@ -662,6 +731,9 @@ class $$TransactionRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get receipt =>
+      $composableBuilder(column: $table.receipt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get time =>
       $composableBuilder(column: $table.time, builder: (column) => column);
@@ -714,6 +786,7 @@ class $$TransactionRecordsTableTableManager
                 Value<String> wallet = const Value.absent(),
                 Value<int> amount = const Value.absent(),
                 Value<String> type = const Value.absent(),
+                Value<String?> receipt = const Value.absent(),
                 Value<DateTime> time = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionRecordsCompanion(
@@ -724,6 +797,7 @@ class $$TransactionRecordsTableTableManager
                 wallet: wallet,
                 amount: amount,
                 type: type,
+                receipt: receipt,
                 time: time,
                 rowid: rowid,
               ),
@@ -736,6 +810,7 @@ class $$TransactionRecordsTableTableManager
                 Value<String> wallet = const Value.absent(),
                 required int amount,
                 required String type,
+                Value<String?> receipt = const Value.absent(),
                 required DateTime time,
                 Value<int> rowid = const Value.absent(),
               }) => TransactionRecordsCompanion.insert(
@@ -746,6 +821,7 @@ class $$TransactionRecordsTableTableManager
                 wallet: wallet,
                 amount: amount,
                 type: type,
+                receipt: receipt,
                 time: time,
                 rowid: rowid,
               ),

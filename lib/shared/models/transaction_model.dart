@@ -8,6 +8,7 @@ class TransactionItem {
   final String note;
   final String category;
   final String wallet;
+  final String? receipt;
   final IconData icon;
   final int amount;
   final TransactionType type;
@@ -19,6 +20,7 @@ class TransactionItem {
     this.note = '',
     required this.category,
     this.wallet = 'Utama',
+    this.receipt,
     required this.icon,
     required this.amount,
     required this.type,
@@ -31,6 +33,7 @@ class TransactionItem {
     String? note,
     String? category,
     String? wallet,
+    String? receipt,
     IconData? icon,
     int? amount,
     TransactionType? type,
@@ -42,6 +45,7 @@ class TransactionItem {
       note: note ?? this.note,
       category: category ?? this.category,
       wallet: wallet ?? this.wallet,
+      receipt: receipt ?? this.receipt,
       icon: icon ?? this.icon,
       amount: amount ?? this.amount,
       type: type ?? this.type,
@@ -81,7 +85,9 @@ String formatRupiah(int value, {bool withSign = false, bool positive = true}) {
     if (i > 0 && remainingDigits % 3 == 0) buffer.write('.');
     buffer.write(absValue[i]);
   }
-  final prefix = withSign ? (positive ? '+Rp ' : '-Rp ') : 'Rp ';
+  final prefix = withSign
+      ? (positive ? '+Rp ' : '-Rp ')
+      : (value < 0 ? '-Rp ' : 'Rp ');
   return '$prefix$buffer';
 }
 
