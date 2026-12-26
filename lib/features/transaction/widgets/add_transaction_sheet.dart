@@ -154,12 +154,12 @@ Future<void> showAddTransactionSheet(
 const _fast = Duration(milliseconds: 200);
 const _radius = 14.0;
 const _sectionGap = 16.0;
-const _fieldText = TextStyle(fontSize: 14.5);
-final _amountFormatters = <TextInputFormatter>[_ThousandsFormatter()];
+const fieldText = TextStyle(fontSize: 14.5);
+final amountFormatters = <TextInputFormatter>[_ThousandsFormatter()];
 
 /// Satu gaya untuk Nominal, Catatan, dan Waktu. Semua border diisi agar
 /// tidak mewarisi border dari inputDecorationTheme.
-InputDecoration _fieldDecoration(
+InputDecoration fieldDecoration(
   ColorScheme cs,
   String label, {
   String? hint,
@@ -170,7 +170,7 @@ InputDecoration _fieldDecoration(
         borderRadius: BorderRadius.circular(_radius),
         borderSide: BorderSide(color: color, width: width),
       );
-  final muted = _fieldText.copyWith(color: cs.onSurfaceVariant);
+  final muted = fieldText.copyWith(color: cs.onSurfaceVariant);
   return InputDecoration(
     labelText: label,
     hintText: hint,
@@ -390,7 +390,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final tt = Theme.of(context).textTheme;
     final loader = widget.suggestionsFor;
 
-    return _KeyboardPadding(
+    return KeyboardPadding(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -422,8 +422,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   const SizedBox(height: _sectionGap),
 
                   ReceiptField(
-                    decoration: _fieldDecoration(cs, 'Bukti Nota'),
-                    textStyle: _fieldText,
+                    decoration: fieldDecoration(cs, 'Bukti Nota'),
+                    textStyle: fieldText,
                     image: _receipt?.image,
                     hasReceipt: _receipt != null,
                     savePhoto: _savePhoto,
@@ -453,7 +453,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           maxLength: 100,
                           scrollPadding: const EdgeInsets.only(bottom: 240),
                           style: const TextStyle(fontSize: 14.5),
-                          decoration: _fieldDecoration(
+                          decoration: fieldDecoration(
                             cs,
                             'Catatan (opsional)',
                             hint: 'Contoh: Makan siang di warung',
@@ -504,7 +504,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                       child: ValueListenableBuilder<TransactionCategory?>(
                         key: ValueKey(type),
                         valueListenable: _category,
-                        builder: (_, selected, _) => _CategoryGrid(
+                        builder: (_, selected, _) => CategoryGrid(
                           categories: categoriesFor(type),
                           selected: selected,
                           onSelected: (c) {
@@ -552,9 +552,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
 /// Hanya widget ini yang mengikuti animasi keyboard; isi sheet
 /// (child) tidak ikut dibangun ulang di setiap frame.
-class _KeyboardPadding extends StatelessWidget {
+class KeyboardPadding extends StatelessWidget {
   final Widget child;
-  const _KeyboardPadding({required this.child});
+  const KeyboardPadding({required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -615,9 +615,9 @@ class _AmountField extends StatelessWidget {
       controller: controller,
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.done,
-      inputFormatters: _amountFormatters,
-      style: _fieldText,
-      decoration: _fieldDecoration(
+      inputFormatters: amountFormatters,
+      style: fieldText,
+      decoration: fieldDecoration(
         cs,
         fromReceipt ? 'Nominal (terisi otomatis dari nota)' : 'Nominal',
         hint: '0',
@@ -643,7 +643,7 @@ class _DateField extends StatelessWidget {
       borderRadius: BorderRadius.circular(_radius),
       onTap: onTap,
       child: InputDecorator(
-        decoration: _fieldDecoration(cs, 'Waktu').copyWith(
+        decoration: fieldDecoration(cs, 'Waktu').copyWith(
           suffixIcon: const Icon(Icons.edit_calendar_outlined, size: 18),
         ),
         child: Text(label, style: const TextStyle(fontSize: 14.5)),
@@ -754,12 +754,12 @@ class _TypeToggle extends StatelessWidget {
 
 /// Grid kategori adaptif: 4 kolom di HP, 8 kolom di tablet/landscape.
 /// Dibuat dari Row biasa (lebih ringan daripada GridView).
-class _CategoryGrid extends StatelessWidget {
+class CategoryGrid extends StatelessWidget {
   final List<TransactionCategory> categories;
   final TransactionCategory? selected;
   final ValueChanged<TransactionCategory> onSelected;
 
-  const _CategoryGrid({
+  const CategoryGrid({
     required this.categories,
     required this.selected,
     required this.onSelected,

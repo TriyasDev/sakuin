@@ -1,7 +1,18 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/transaction_model.dart';
+import '../models/transaction_category.dart';
+import 'add_transaction_sheet.dart'
+    show
+        CategoryGrid,
+        KeyboardPadding,
+        amountFormatters,
+        fieldDecoration,
+        fieldText,
+        formatDateTimeId,
+        formatThousands;
 import 'receipt_view.dart';
 
 Future<void> showTransactionDetailSheet(
@@ -16,192 +27,464 @@ Future<void> showTransactionDetailSheet(
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
+    constraints: const BoxConstraints(maxWidth: 560),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (_) =>
-        _TransactionDetailSheet(item: item, onSave: onSave, onDelete: onDelete),
+        _DetailSheet(item: item, onSave: onSave, onDelete: onDelete),
   );
 }
 
-class _TransactionDetailSheet extends StatefulWidget {
+const _gap = SizedBox(height: 16);
+
+class _DetailSheet extends StatefulWidget {
   final TransactionItem item;
   final ValueChanged<TransactionItem> onSave;
   final VoidCallback onDelete;
 
-  const _TransactionDetailSheet({
+  const _DetailSheet({
     required this.item,
     required this.onSave,
     required this.onDelete,
   });
 
   @override
-  State<_TransactionDetailSheet> createState() =>
-      _TransactionDetailSheetState();
+  State<_DetailSheet> createState() => _DetailSheetState();
 }
 
-class _TransactionDetailSheetState extends State<_TransactionDetailSheet> {
-  late final TextEditingController _titleController;
-  late final TextEditingController _noteController;
-  late final TextEditingController _amountController;
-  late TransactionType _type;
-  late String _wallet;
+class _DetailSheetState extends State<_DetailSheet> {
+  late final _amountC = TextEditingController(
+    text: formatThousands(widget.item.amount),
+  );
+  late final _titleC = TextEditingController(text: widget.item.title);
+  late final _noteC = TextEditingController(text: widget.item.note);
 
-  static const _walletOptions = ['BCA', 'GoPay', 'Tunai', 'Mandiri', 'Utama'];
+  // ValueNotifier: hanya widget yang membutuhkan yang rebuild saat
+  // tipe/kategori berubah — persis pola di Tambah Catatan.
+  late final _type = ValueNotifier(widget.item.type);
+  late final _category = ValueNotifier(widget.item.category);
 
-  @override
-  void initState() {
-    super.initState();
-    _titleController = TextEditingController(text: widget.item.title);
-    _noteController = TextEditingController(text: widget.item.note);
-    _amountController = TextEditingController(
-      text: widget.item.amount.toString(),
-    );
-    _type = widget.item.type;
-    _wallet = _walletOptions.contains(widget.item.wallet)
-        ? widget.item.wallet
-        : _walletOptions.first;
-  }
+  late String _wallet = widget.item.wallet;
+  late DateTime _time = widget.item.time;
+
+  late final _wallets = <String>{
+    'Utama',
+    'BCA',
+    'GoPay',
+    'Tunai',
+    'Mandiri',
+    widget.item.wallet, // dompet lama tidak boleh tergantikan diam-diam
+  }.toList();
+
+  int get _amount => int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
+
+  bool get _categoryValid =>
+      _type.value == TransactionType.transfer ||
+      _type.value == widget.item.type &&
+          _category.value == widget.item.category ||
+      findCategory(_type.value, _category.value) != null;
 
   @override
   void dispose() {
-    _titleController.clear();
-    _noteController.clear();
-    _amountController.clear();
-    _titleController.dispose();
-    _noteController.dispose();
-    _amountController.dispose();
+    _amountC.dispose();
+    _titleC.dispose();
+    _noteC.dispose();
+    _type.dispose();
+    _category.dispose();
     super.dispose();
   }
 
-  void _saveChanges() {
-    final newTitle = _titleController.text.trim();
-    final newAmount =
-        int.tryParse(
-          _amountController.text.replaceAll(RegExp(r'[^0-9]'), ''),
-        ) ??
-        0;
-    if (newTitle.isEmpty || newAmount <= 0) return;
+  void _setType(TransactionType type) {
+    if (type == _type.value) return;
+    HapticFeedback.selectionClick();
+    _type.value = type;
+    if (type == widget.item.type) {
+      _category.value = widget.item.category;
+    } else if (type == TransactionType.transfer) {
+      _category.value = 'Transfer';
+    }
+  }
 
+  Future<void> _pickTime() async {
+    FocusScope.of(context).unfocus();
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _time.isAfter(now) ? now : _time,
+      firstDate: DateTime(2000),
+      lastDate: now,
+    );
+    if (date == null || !mounted) return;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_time),
+    );
+    if (!mounted) return;
+    final t = picked ?? TimeOfDay.fromDateTime(_time);
+    setState(() {
+      _time = DateTime(date.year, date.month, date.day, t.hour, t.minute);
+    });
+  }
+
+  void _save() {
     final result = widget.item.copyWith(
-      title: newTitle,
-      note: _noteController.text.trim(),
-      amount: newAmount,
-      type: _type,
+      title: _titleC.text.trim(),
+      note: _noteC.text.trim(),
+      amount: _amount,
+      type: _type.value,
+      category: _category.value,
+      icon: iconForCategory(_category.value),
       wallet: _wallet,
+      time: _time,
     );
     Navigator.of(context).pop();
     widget.onSave(result);
+  }
+
+  void _delete() {
+    HapticFeedback.mediumImpact();
+    Navigator.of(context).pop();
+    widget.onDelete();
+  }
+
+  Widget _textField(
+    TextEditingController controller,
+    String label,
+    int maxLength,
+  ) {
+    return TextField(
+      controller: controller,
+      maxLength: maxLength,
+      textCapitalization: TextCapitalization.sentences,
+      textInputAction: TextInputAction.done,
+      style: fieldText,
+      decoration: fieldDecoration(Theme.of(context).colorScheme, label),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    return KeyboardPadding(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ── Header ────────────────────────────────────────────
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Edit Catatan',
+                          style: tt.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tutup',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        color: cs.onSurfaceVariant,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  // ── Saklar tipe (pil bergeser, sama persis dgn Tambah) ─
+                  ValueListenableBuilder<TransactionType>(
+                    valueListenable: _type,
+                    builder: (_, type, _) => RepaintBoundary(
+                      child: _TypeToggle(value: type, onChanged: _setType),
+                    ),
+                  ),
+                  _gap,
+
+                  // ── Nominal ────────────────────────────────────────────
+                  TextField(
+                    controller: _amountC,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: amountFormatters,
+                    style: fieldText,
+                    decoration: fieldDecoration(
+                      cs,
+                      'Nominal',
+                      hint: '0',
+                      prefix: 'Rp ',
+                    ),
+                  ),
+                  _gap,
+
+                  // ── Nama Transaksi ────────────────────────────────────
+                  _textField(_titleC, 'Nama Transaksi', 100),
+                  _gap,
+
+                  // ── Catatan ────────────────────────────────────────────
+                  _textField(_noteC, 'Catatan (opsional)', 100),
+                  _gap,
+
+                  // ── Waktu ──────────────────────────────────────────────
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _pickTime,
+                    child: InputDecorator(
+                      decoration: fieldDecoration(cs, 'Waktu').copyWith(
+                        suffixIcon: const Icon(
+                          Icons.edit_calendar_outlined,
+                          size: 18,
+                        ),
+                      ),
+                      child: Text(formatDateTimeId(_time), style: fieldText),
+                    ),
+                  ),
+                  _gap,
+
+                  // ── Akun / Dompet ──────────────────────────────────────
+                  DropdownButtonFormField<String>(
+                    initialValue: _wallet,
+                    isExpanded: true,
+                    style: fieldText.copyWith(color: cs.onSurface),
+                    dropdownColor: cs.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: fieldDecoration(cs, 'Akun / Dompet'),
+                    items: [
+                      for (final w in _wallets)
+                        DropdownMenuItem(value: w, child: Text(w)),
+                    ],
+                    onChanged: (w) {
+                      if (w != null) setState(() => _wallet = w);
+                    },
+                  ),
+
+                  // ── Bukti Nota (dipindah ke bawah setelah dompet) ──────
+                  if (widget.item.receipt != null) ...[
+                    _gap,
+                    Text(
+                      'Bukti Nota',
+                      style: tt.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ReceiptView(fileName: widget.item.receipt!),
+                  ],
+
+                  // ── Kategori (animasi halus, sama seperti Tambah) ──────
+                  ValueListenableBuilder<TransactionType>(
+                    valueListenable: _type,
+                    builder: (_, type, _) => AnimatedSize(
+                      duration: transitionDuration,
+                      curve: transitionCurve,
+                      alignment: Alignment.topCenter,
+                      child: type == TransactionType.transfer
+                          ? const SizedBox.shrink(key: ValueKey('none'))
+                          : Column(
+                              key: ValueKey(type),
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _gap,
+                                Text(
+                                  'Kategori',
+                                  style: tt.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                AnimatedSwitcher(
+                                  duration: transitionDuration,
+                                  switchInCurve: transitionCurve,
+                                  switchOutCurve: transitionCurve,
+                                  child: RepaintBoundary(
+                                    key: ValueKey(type),
+                                    child: ValueListenableBuilder<String>(
+                                      valueListenable: _category,
+                                      builder: (_, cat, _) => CategoryGrid(
+                                        categories: categoriesFor(type),
+                                        selected: findCategory(type, cat),
+                                        onSelected: (c) {
+                                          HapticFeedback.selectionClick();
+                                          _category.value = c.label;
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ── Tombol aksi ─────────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Detail & Edit Transaksi',
-                    style: tt.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      color: cs.onSurface,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: cs.error,
+                      shape: shape,
+                    ),
+                    onPressed: _delete,
+                    child: const Text('Hapus'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([
+                      _amountC,
+                      _titleC,
+                      _type,
+                      _category,
+                    ]),
+                    builder: (_, _) => FilledButton(
+                      style: FilledButton.styleFrom(shape: shape),
+                      onPressed:
+                          _amount > 0 &&
+                              _titleC.text.trim().isNotEmpty &&
+                              _categoryValid
+                          ? _save
+                          : null,
+                      child: const Text('Simpan'),
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Hapus transaksi',
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    widget.onDelete();
-                  },
-                  icon: Icon(Icons.delete_outline_rounded, color: cs.error),
-                ),
               ],
             ),
-            const SizedBox(height: 14),
-            SegmentedButton<TransactionType>(
-              segments: const [
-                ButtonSegment(
-                  value: TransactionType.expense,
-                  label: Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Saklar tiga tipe, gayanya identik dengan saklar di Tambah Catatan:
+/// pil aktif bergeser dengan `AnimatedPositioned`, ikon centang
+/// muncul dengan `AnimatedSize`, teks berubah via `AnimatedDefaultTextStyle`,
+/// dan seluruh animasi dibungkus `RepaintBoundary`.
+class _TypeToggle extends StatelessWidget {
+  final TransactionType value;
+  final ValueChanged<TransactionType> onChanged;
+
+  const _TypeToggle({required this.value, required this.onChanged});
+
+  static const _options = [
+    (TransactionType.expense, 'Pengeluaran'),
+    (TransactionType.income, 'Pemasukan'),
+    (TransactionType.transfer, 'Transfer'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final activeIndex = _options.indexWhere((o) => o.$1 == value);
+
+    Widget option(String text, TransactionType type, bool active) {
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: active,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(type),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSize(
+                      duration: transitionDuration,
+                      curve: transitionCurve,
+                      child: active
+                          ? Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Icon(
+                                Icons.check_rounded,
+                                size: 14,
+                                color: cs.primary,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    AnimatedDefaultTextStyle(
+                      duration: transitionDuration,
+                      curve: transitionCurve,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: active ? cs.primary : cs.onSurfaceVariant,
+                      ),
+                      child: Text(text),
+                    ),
+                  ],
                 ),
-                ButtonSegment(
-                  value: TransactionType.income,
-                  label: Text('Masuk'),
-                ),
-                ButtonSegment(
-                  value: TransactionType.transfer,
-                  label: Text('Transfer'),
-                ),
-              ],
-              selected: {_type},
-              onSelectionChanged: (s) => setState(() => _type = s.first),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _amountController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(12),
-              ],
-              decoration: const InputDecoration(
-                labelText: 'Nominal (Rp)',
-                prefixText: 'Rp ',
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _titleController,
-              textCapitalization: TextCapitalization.sentences,
-              inputFormatters: [LengthLimitingTextInputFormatter(60)],
-              decoration: const InputDecoration(labelText: 'Nama Transaksi'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _noteController,
-              textCapitalization: TextCapitalization.sentences,
-              inputFormatters: [LengthLimitingTextInputFormatter(100)],
-              decoration: const InputDecoration(
-                labelText: 'Catatan (opsional)',
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _wallet,
-              decoration: const InputDecoration(labelText: 'Akun / Dompet'),
-              items: _walletOptions
-                  .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) setState(() => _wallet = v);
-              },
-            ),
+          ),
+        ),
+      );
+    }
 
-            if (widget.item.receipt != null)
-              ReceiptView(fileName: widget.item.receipt!),
-
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _saveChanges,
-              child: const Text('Simpan Perubahan'),
-            ),
-          ],
+    return RepaintBoundary(
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final seg = box.maxWidth / _options.length;
+            return Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: transitionDuration,
+                  curve: transitionCurve,
+                  left: activeIndex * seg,
+                  width: seg,
+                  top: 0,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (final (type, label) in _options)
+                      option(label, type, value == type),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
