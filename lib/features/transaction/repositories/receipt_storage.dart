@@ -42,6 +42,11 @@ class ReceiptStorage {
     }
   }
 
+  static Future<void> delete(String fileName) async {
+    final f = file(fileName);
+    if (await f.exists()) await f.delete();
+  }
+
   /// Hapus foto yang sudah tidak dipakai transaksi mana pun.
   static Future<void> cleanup(Set<String> used) async {
     await for (final entity in _dir.list()) {

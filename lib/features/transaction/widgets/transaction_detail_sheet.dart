@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../models/transaction_category.dart';
+import '../repositories/receipt_storage.dart'; // ← TAMBAH (ReceiptStorage)
 import 'add_transaction_sheet.dart'
     show
         CategoryGrid,
@@ -13,6 +14,8 @@ import 'add_transaction_sheet.dart'
         fieldText,
         formatDateTimeId,
         formatThousands;
+import 'receipt_field.dart'; // ← TAMBAH (pickReceiptPhoto)
+import 'receipt_reader.dart'; // ← tetap (readReceiptTotal)
 import 'receipt_view.dart';
 
 Future<void> showTransactionDetailSheet(
@@ -77,6 +80,10 @@ class _DetailSheetState extends State<_DetailSheet> {
     widget.item.wallet, // dompet lama tidak boleh tergantikan diam-diam
   }.toList();
 
+  late String? _receipt = widget.item.receipt;
+
+  bool _receiptDirty = false;
+
   int get _amount => int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
 
   bool get _categoryValid =>
@@ -127,7 +134,40 @@ class _DetailSheetState extends State<_DetailSheet> {
     });
   }
 
+  Future<void> _retakeReceipt() async {
+    FocusScope.of(context).unfocus();
+    final path = await pickReceiptPhoto(context);
+    if (path == null || !mounted) return;
+
+    final amount = await readReceiptTotal(path);
+    if (!mounted) return;
+
+    setState(() {
+      _receipt = path;
+      _receiptDirty = true;
+      if (amount != null) {
+        _amountC.text = formatThousands(amount);
+      }
+    });
+  }
+
+  void _deleteReceipt() {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _receipt = null;
+      _receiptDirty = true;
+    });
+  }
+
   void _save() {
+    final oldReceipt = widget.item.receipt;
+    final newReceipt = _receipt;
+
+    // Jika nota diganti/dihapus, hapus file lama setelah sukses simpan.
+    if (_receiptDirty && oldReceipt != null && oldReceipt != newReceipt) {
+      ReceiptStorage.delete(oldReceipt);
+    }
+
     final result = widget.item.copyWith(
       title: _titleC.text.trim(),
       note: _noteC.text.trim(),
@@ -137,6 +177,7 @@ class _DetailSheetState extends State<_DetailSheet> {
       icon: iconForCategory(_category.value),
       wallet: _wallet,
       time: _time,
+      receipt: newReceipt,
     );
     Navigator.of(context).pop();
     widget.onSave(result);
@@ -273,17 +314,13 @@ class _DetailSheetState extends State<_DetailSheet> {
                   ),
 
                   // ── Bukti Nota (dipindah ke bawah setelah dompet) ──────
-                  if (widget.item.receipt != null) ...[
+                  if (_receipt != null) ...[
                     _gap,
-                    Text(
-                      'Bukti Nota',
-                      style: tt.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurface,
-                      ),
+                    ReceiptView(
+                      fileName: _receipt!,
+                      onRetake: _retakeReceipt,
+                      onDelete: _deleteReceipt,
                     ),
-                    const SizedBox(height: 10),
-                    ReceiptView(fileName: widget.item.receipt!),
                   ],
 
                   // ── Kategori (animasi halus, sama seperti Tambah) ──────
