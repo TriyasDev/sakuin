@@ -25,6 +25,11 @@ Color _positive(BuildContext context) =>
     ? const Color(0xFF4ADE80)
     : const Color(0xFF15803D);
 
+ShapeBorder _outlined(ColorScheme cs) => RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(16),
+  side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.75)),
+);
+
 class HomeTab extends StatefulWidget {
   final String userName;
   final FinanceSummary summary;
@@ -182,10 +187,18 @@ class _HomeTabState extends State<HomeTab> with WidgetsBindingObserver {
                 )
               else
                 for (final item in widget.transactions)
-                  _TransactionRow(
-                    item: item,
-                    hidden: _hidden,
-                    onTap: () => widget.onTransactionPressed(item),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: cs.surface,
+                      shape: _outlined(cs),
+                      clipBehavior: Clip.antiAlias,
+                      child: _TransactionRow(
+                        item: item,
+                        hidden: _hidden,
+                        onTap: () => widget.onTransactionPressed(item),
+                      ),
+                    ),
                   ),
             ],
           ),
@@ -323,8 +336,8 @@ class _FlowTile extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
 
     return Material(
-      color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
+      color: cs.surface,
+      shape: _outlined(cs),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -390,7 +403,7 @@ class _TransactionRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
             Container(
