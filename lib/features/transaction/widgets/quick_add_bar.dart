@@ -42,7 +42,7 @@ class QuickAddBar extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 40,
+            height: 48,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),

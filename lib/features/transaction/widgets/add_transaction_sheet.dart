@@ -675,34 +675,18 @@ class _TypeToggle extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: () => onChanged(type),
             child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedSize(
-                    duration: transitionDuration,
-                    curve: transitionCurve,
-                    child: active
-                        ? Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: Icon(
-                              Icons.check_rounded,
-                              size: 16,
-                              color: cs.primary,
-                            ),
-                          )
-                        : const SizedBox.shrink(),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedDefaultTextStyle(
+                  duration: transitionDuration,
+                  curve: transitionCurve,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: active ? cs.primary : cs.onSurfaceVariant,
                   ),
-                  AnimatedDefaultTextStyle(
-                    duration: transitionDuration,
-                    curve: transitionCurve,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: active ? cs.primary : cs.onSurfaceVariant,
-                    ),
-                    child: Text(text),
-                  ),
-                ],
+                  child: Text(text),
+                ),
               ),
             ),
           ),

@@ -93,7 +93,7 @@ class ReceiptView extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Ketuk untuk melihat',
+                  'Ketuk gambar untuk melihat',
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: cs.onSurfaceVariant),
                 ),

@@ -172,16 +172,15 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) return;
     _showSaved(
       '${item.title} • ${formatRupiah(item.amount)} tersimpan',
-      onEdit: () => showTransactionDetailSheet(
-        context,
-        item: item,
-        onSave: tx.update,
-        onDelete: () => tx.remove(item.id),
-      ),
+      onEdit: () => _openDetail(item),
     );
   }
 
-  void _showSaved(String message, {VoidCallback? onEdit}) {
+  void _showSaved(
+    String message, {
+    VoidCallback? onEdit,
+    String actionLabel = 'Edit',
+  }) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -190,17 +189,35 @@ class _HomeScreenState extends State<HomeScreen>
           content: Text(message),
           action: onEdit == null
               ? null
-              : SnackBarAction(label: 'Edit', onPressed: onEdit),
+              : SnackBarAction(label: actionLabel, onPressed: onEdit),
         ),
       );
+  }
+
+  void _openDetail(TransactionItem item) {
+    final tx = TransactionScope.read(context);
+    showTransactionDetailSheet(
+      context,
+      item: item,
+      onSave: tx.update,
+      onDelete: () {
+        tx.remove(item.id);
+        _showSaved(
+          'Catatan "${item.title}" dihapus',
+          actionLabel: 'Urungkan',
+          onEdit: () => tx.restore(item),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
 
-    final items = [...TransactionScope.of(context).items]
-      ..sort((a, b) => b.time.compareTo(a.time));
+    final tx = TransactionScope.of(context);
+
+    final items = [...tx.items]..sort((a, b) => b.time.compareTo(a.time));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -218,6 +235,9 @@ class _HomeScreenState extends State<HomeScreen>
                   summary: _summarize(items),
                   transactions: items.take(3).toList(),
                   onSeeAllPressed: () => _selectTab(1),
+                  suggestions: tx.suggestionsFor(TransactionType.expense),
+                  onQuickAdd: (s) => _quickAdd(tx, s),
+                  onTransactionPressed: _openDetail,
                 ),
                 _visited.contains(1)
                     ? const HistoryScreen()

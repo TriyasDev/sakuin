@@ -159,6 +159,83 @@ class _DetailSheetState extends State<_DetailSheet> {
     });
   }
 
+  Future<void> _confirmDeleteReceipt() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        final tt = Theme.of(ctx).textTheme;
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          backgroundColor: cs.surface,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Hapus Bukti Nota',
+                    style: tt.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Anda yakin ingin menghapus bukti nota?',
+                    style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text('Tidak'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: cs.error,
+                            foregroundColor: cs.onError,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: const Text('Ya'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (confirmed == true && mounted) _deleteReceipt();
+  }
+
   void _save() {
     final oldReceipt = widget.item.receipt;
     final newReceipt = _receipt;
@@ -314,14 +391,26 @@ class _DetailSheetState extends State<_DetailSheet> {
                   ),
 
                   // ── Bukti Nota (dipindah ke bawah setelah dompet) ──────
-                  if (_receipt != null) ...[
-                    _gap,
+                  _gap,
+                  if (_receipt != null)
                     ReceiptView(
                       fileName: _receipt!,
                       onRetake: _retakeReceipt,
-                      onDelete: _deleteReceipt,
+                      onDelete:
+                          _confirmDeleteReceipt, // ← pakai dialog konfirmasi
+                    )
+                  else
+                    ReceiptField(
+                      // ← sama persis dgn add sheet
+                      decoration: fieldDecoration(cs, 'Bukti Nota'),
+                      textStyle: fieldText,
+                      image: null,
+                      hasReceipt: false,
+                      savePhoto: true,
+                      onPick: _retakeReceipt,
+                      onToggleSave: () {},
+                      onRemove: () {},
                     ),
-                  ],
 
                   // ── Kategori (animasi halus, sama seperti Tambah) ──────
                   ValueListenableBuilder<TransactionType>(
@@ -450,34 +539,15 @@ class _TypeToggle extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSize(
-                      duration: transitionDuration,
-                      curve: transitionCurve,
-                      child: active
-                          ? Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: 14,
-                                color: cs.primary,
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    AnimatedDefaultTextStyle(
-                      duration: transitionDuration,
-                      curve: transitionCurve,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: active ? cs.primary : cs.onSurfaceVariant,
-                      ),
-                      child: Text(text),
-                    ),
-                  ],
+                child: AnimatedDefaultTextStyle(
+                  duration: transitionDuration,
+                  curve: transitionCurve,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: active ? cs.primary : cs.onSurfaceVariant,
+                  ),
+                  child: Text(text),
                 ),
               ),
             ),
