@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/models/account_model.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../models/transaction_category.dart';
 import '../models/transaction_suggestion.dart';
+import '../providers/transaction_scope.dart';
+import '../../account/widgets/money_input.dart';
 import 'note_suggestion_list.dart';
 import 'receipt_field.dart';
 import 'receipt_reader.dart';
@@ -32,6 +35,11 @@ class TransactionDraft {
   final bool fromReceipt; // nominal diisi dari nota
   final bool savePhoto; // foto nota ikut disimpan
   final String? receiptPath; // terisi jika foto disimpan
+  final String wallet;
+  final String? toAccountId;
+  final int? toAmount;
+  final String party;
+  final int? baseAmount;
 
   const TransactionDraft({
     required this.type,
@@ -42,6 +50,11 @@ class TransactionDraft {
     required this.fromReceipt,
     required this.savePhoto,
     this.receiptPath,
+    this.wallet = 'Utama',
+    this.toAccountId,
+    this.toAmount,
+    this.party = '',
+    this.baseAmount,
   });
 
   Map<String, Object?> toMap() => {
@@ -213,6 +226,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   final _amountC = TextEditingController();
   final _noteC = TextEditingController();
   final _noteFocus = FocusNode();
+  final _partyC = TextEditingController();
+  final _toAmountC = TextEditingController();
+  final _rateC = TextEditingController();
+  Account? _account;
+  Account? _toAccount;
 
   // Notifier kecil: mengetik / memilih kategori / ganti tipe hanya
   // membangun ulang widget yang memerlukannya, bukan seluruh sheet.
@@ -237,7 +255,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   void _applyReceipt(ReceiptScan r) {
     _receipt = r;
     _savePhoto = true;
-    if (r.amount != null) {
+    if (r.amount != null && _currency == Currency.idr) {
       _amountC.text = formatThousands(r.amount!);
       _fromReceipt = true;
       _autoFilled = false; // hasil scan tidak boleh ditimpa saran
@@ -247,7 +265,51 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     }
   }
 
-  int get _amount => int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
+  Currency get _currency => _account?.currency ?? Currency.idr;
+  bool get _isTransfer => _type.value == TransactionType.transfer;
+  bool get _foreign => _currency != Currency.idr;
+  bool get _crossCurrency =>
+      _toAccount != null && _toAccount!.currency != _currency;
+  int get _amount => _currency.parse(_amountC.text);
+  int get _toAmount => _toAccount?.currency.parse(_toAmountC.text) ?? 0;
+  int get _rate => Currency.idr.parse(_rateC.text);
+
+  bool get _canSave =>
+      _amount > 0 &&
+      _account != null &&
+      (!_foreign || _rate > 0) &&
+      (_isTransfer
+          ? _toAccount != null &&
+                _toAccount!.id != _account!.id &&
+                (!_crossCurrency || _toAmount > 0)
+          : _category.value != null);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_account != null) return;
+    final tx = TransactionScope.of(context);
+    final accounts = tx.accounts;
+    if (accounts.isEmpty) return;
+    // Bawaan: akun yang terakhir dipakai, supaya cepat.
+    final last = tx.items.isEmpty ? null : tx.items.first.wallet;
+    _setAccount(
+      accounts.firstWhere((a) => a.name == last, orElse: () => accounts.first),
+    );
+  }
+
+  void _setAccount(Account account) {
+    // Ganti mata uang: angka lama tidak berlaku lagi.
+    if (_account != null && _account!.currency != account.currency) {
+      _amountC.clear();
+      _fromReceipt = false;
+    }
+    _account = account;
+    if (_toAccount?.id == account.id) _toAccount = null;
+    _rateC.text = account.currency == Currency.idr
+        ? ''
+        : Currency.idr.input(account.openingRate.round());
+  }
 
   @override
   void dispose() {
@@ -255,6 +317,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     _noteC.removeListener(_autofillDariCatatan);
     _noteC.dispose();
     _noteFocus.dispose();
+    _partyC.dispose();
+    _toAmountC.dispose();
+    _rateC.dispose();
     _type.dispose();
     _category.dispose();
     super.dispose();
@@ -264,9 +329,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     if (t == _type.value) return;
     HapticFeedback.selectionClick();
     _category.value = null; // daftar kategori berganti
+    _toAccount = null;
+    _toAmountC.clear();
     _lastAutofilled = '';
     _autoFilled = false;
-    _type.value = t;
+    setState(() => _type.value = t);
   }
 
   Future<void> _scan() async {
@@ -329,7 +396,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final category = findCategory(_type.value, s.category);
     if (category != null) _category.value = category;
     setState(() {
-      _amountC.text = formatThousands(s.amount);
+      for (final a in TransactionScope.of(context).accounts) {
+        if (a.name == s.wallet) _setAccount(a);
+      }
+      _amountC.text = _currency.input(s.amount);
       _fromReceipt = false;
       _autoFilled = true;
     });
@@ -349,7 +419,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   void _autofillDariCatatan() {
     final loader = widget.suggestionsFor;
     final q = _noteC.text.trim().toLowerCase();
-    if (loader == null || q.isEmpty) {
+    if (loader == null || q.isEmpty || _isTransfer) {
       _lastAutofilled = '';
       return;
     }
@@ -370,15 +440,28 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   }
 
   void _save() {
+    final transfer = _isTransfer;
+    final note = _noteC.text.trim();
     final draft = TransactionDraft(
       type: _type.value,
       amount: _amount,
-      note: _noteC.text.trim(),
-      category: _category.value!,
+      note: transfer && note.isEmpty ? 'Transfer ke ${_toAccount!.name}' : note,
+      category: transfer
+          ? const TransactionCategory(
+              'transfer',
+              'Transfer',
+              Icons.swap_horiz_rounded,
+            )
+          : _category.value!,
       timestamp: _time,
       fromReceipt: _fromReceipt,
       savePhoto: _receipt != null && _savePhoto,
       receiptPath: _savePhoto ? _receipt?.path : null,
+      wallet: _account!.name,
+      toAccountId: transfer ? _toAccount!.id : null,
+      toAmount: transfer ? (_crossCurrency ? _toAmount : _amount) : null,
+      party: transfer ? '' : _partyC.text.trim(),
+      baseAmount: _foreign ? (_amount / 100 * _rate).round() : null,
     );
     Navigator.of(context).pop();
     widget.onSave(draft);
@@ -389,6 +472,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final loader = widget.suggestionsFor;
+    final accounts = TransactionScope.of(context).accounts;
 
     return KeyboardPadding(
       child: Column(
@@ -413,6 +497,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
                   _AmountField(
                     controller: _amountC,
+                    currency: _currency,
                     fromReceipt: _fromReceipt,
                     onUserEdit: () {
                       _autoFilled = false;
@@ -420,6 +505,59 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     },
                   ),
                   const SizedBox(height: _sectionGap),
+
+                  _AccountDropdown(
+                    label: _isTransfer ? 'Dari akun' : 'Akun',
+                    accounts: accounts,
+                    value: _account,
+                    onChanged: (a) => setState(() => _setAccount(a)),
+                  ),
+                  const SizedBox(height: _sectionGap),
+
+                  if (_isTransfer) ...[
+                    _AccountDropdown(
+                      label: 'Ke akun',
+                      accounts: [
+                        for (final a in accounts)
+                          if (a.id != _account?.id) a,
+                      ],
+                      value: _toAccount,
+                      onChanged: (a) => setState(() {
+                        _toAccount = a;
+                        _toAmountC.clear();
+                      }),
+                    ),
+                    const SizedBox(height: _sectionGap),
+                    if (_crossCurrency) ...[
+                      TextField(
+                        controller: _toAmountC,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [MoneyFormatter(_toAccount!.currency)],
+                        style: fieldText,
+                        decoration: fieldDecoration(
+                          cs,
+                          'Jumlah diterima',
+                          prefix: '${_toAccount!.currency.symbol} ',
+                        ),
+                      ),
+                      const SizedBox(height: _sectionGap),
+                    ],
+                  ],
+                  if (_foreign) ...[
+                    TextField(
+                      controller: _rateC,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: amountFormatters,
+                      style: fieldText,
+                      decoration: fieldDecoration(
+                        cs,
+                        'Kurs: 1 ${_currency.code} = Rp',
+                      ),
+                    ),
+                    const SizedBox(height: _sectionGap),
+                  ],
 
                   ReceiptField(
                     decoration: fieldDecoration(cs, 'Bukti Nota'),
@@ -483,39 +621,58 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   ),
                   const SizedBox(height: _sectionGap),
 
+                  if (!_isTransfer) ...[
+                    TextField(
+                      controller: _partyC,
+                      maxLength: 60,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.done,
+                      style: fieldText,
+                      decoration: fieldDecoration(
+                        cs,
+                        _type.value == TransactionType.income
+                            ? 'Dari siapa (opsional)'
+                            : 'Ke siapa (opsional)',
+                      ),
+                    ),
+                    const SizedBox(height: _sectionGap),
+                  ],
+
                   _DateField(
                     label: formatDateTimeId(_time),
                     onTap: _pickDateTime,
                   ),
                   const SizedBox(height: _sectionGap),
 
-                  Text(
-                    'Kategori',
-                    style: tt.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
+                  if (!_isTransfer) ...[
+                    Text(
+                      'Kategori',
+                      style: tt.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  ValueListenableBuilder<TransactionType>(
-                    valueListenable: _type,
-                    builder: (_, type, _) => AnimatedSwitcher(
-                      duration: _fast,
-                      child: ValueListenableBuilder<TransactionCategory?>(
-                        key: ValueKey(type),
-                        valueListenable: _category,
-                        builder: (_, selected, _) => CategoryGrid(
-                          categories: categoriesFor(type),
-                          selected: selected,
-                          onSelected: (c) {
-                            HapticFeedback.selectionClick();
-                            _autoFilled = false;
-                            _category.value = c;
-                          },
+                    const SizedBox(height: 10),
+                    ValueListenableBuilder<TransactionType>(
+                      valueListenable: _type,
+                      builder: (_, type, _) => AnimatedSwitcher(
+                        duration: _fast,
+                        child: ValueListenableBuilder<TransactionCategory?>(
+                          key: ValueKey(type),
+                          valueListenable: _category,
+                          builder: (_, selected, _) => CategoryGrid(
+                            categories: categoriesFor(type),
+                            selected: selected,
+                            onSelected: (c) {
+                              HapticFeedback.selectionClick();
+                              _autoFilled = false;
+                              _category.value = c;
+                            },
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -527,16 +684,19 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             child: SizedBox(
               width: double.infinity,
               child: ListenableBuilder(
-                listenable: Listenable.merge([_amountC, _category]),
+                listenable: Listenable.merge([
+                  _amountC,
+                  _category,
+                  _toAmountC,
+                  _rateC,
+                ]),
                 builder: (_, _) => FilledButton(
                   style: FilledButton.styleFrom(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(_radius),
                     ),
                   ),
-                  onPressed: (_amount > 0 && _category.value != null)
-                      ? _save
-                      : null,
+                  onPressed: _canSave ? _save : null,
                   child: const Text('Simpan Catatan'),
                 ),
               ),
@@ -598,11 +758,13 @@ class _Header extends StatelessWidget {
 /// Nominal: gaya sama persis dengan Catatan.
 class _AmountField extends StatelessWidget {
   final TextEditingController controller;
+  final Currency currency;
   final bool fromReceipt;
   final VoidCallback onUserEdit;
 
   const _AmountField({
     required this.controller,
+    required this.currency,
     required this.fromReceipt,
     required this.onUserEdit,
   });
@@ -613,15 +775,15 @@ class _AmountField extends StatelessWidget {
 
     return TextField(
       controller: controller,
-      keyboardType: TextInputType.number,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.done,
-      inputFormatters: amountFormatters,
+      inputFormatters: [MoneyFormatter(currency)],
       style: fieldText,
       decoration: fieldDecoration(
         cs,
         fromReceipt ? 'Nominal (terisi otomatis dari nota)' : 'Nominal',
         hint: '0',
-        prefix: 'Rp ',
+        prefix: '${currency.symbol} ',
       ),
       onChanged: (_) => onUserEdit(),
     );
@@ -652,47 +814,23 @@ class _DateField extends StatelessWidget {
   }
 }
 
-/// Saklar Pengeluaran / Pemasukan (tanpa bingkai), pil aktif bergeser
-/// dengan durasi & kurva yang sama seperti saklar login.
+/// Saklar Pengeluaran / Pemasukan / Transfer dengan pil yang bergeser.
 class _TypeToggle extends StatelessWidget {
   final TransactionType value;
   final ValueChanged<TransactionType> onChanged;
 
   const _TypeToggle({required this.value, required this.onChanged});
 
+  static const _options = [
+    (TransactionType.expense, 'Pengeluaran'),
+    (TransactionType.income, 'Pemasukan'),
+    (TransactionType.transfer, 'Transfer'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final income = value == TransactionType.income;
-
-    Widget option(String text, TransactionType type) {
-      final active = value == type;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: active,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onChanged(type),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: AnimatedDefaultTextStyle(
-                  duration: transitionDuration,
-                  curve: transitionCurve,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: active ? cs.primary : cs.onSurfaceVariant,
-                  ),
-                  child: Text(text),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    final index = _options.indexWhere((o) => o.$1 == value);
 
     return RepaintBoundary(
       child: Container(
@@ -700,38 +838,99 @@ class _TypeToggle extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: cs.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(_radius),
         ),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final half = box.maxWidth / 2;
-            return Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: transitionDuration,
-                  curve: transitionCurve,
-                  left: income ? half : 0,
-                  width: half,
-                  top: 0,
-                  bottom: 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+        child: Stack(
+          children: [
+            AnimatedAlign(
+              duration: transitionDuration,
+              curve: transitionCurve,
+              alignment: Alignment(index - 1.0, 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / 3,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                Row(
-                  children: [
-                    option('Pengeluaran', TransactionType.expense),
-                    option('Pemasukan', TransactionType.income),
-                  ],
-                ),
+              ),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (type, label) in _options)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: value == type,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onChanged(type),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: value == type
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-            );
-          },
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _AccountDropdown extends StatelessWidget {
+  final String label;
+  final List<Account> accounts;
+  final Account? value;
+  final ValueChanged<Account> onChanged;
+
+  const _AccountDropdown({
+    required this.label,
+    required this.accounts,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final selected = accounts.any((a) => a.id == value?.id) ? value!.id : null;
+
+    return DropdownButtonFormField<String>(
+      key: ValueKey('$label-$selected'),
+      initialValue: selected,
+      isExpanded: true,
+      style: fieldText.copyWith(color: cs.onSurface),
+      dropdownColor: cs.surface,
+      borderRadius: BorderRadius.circular(_radius),
+      decoration: fieldDecoration(cs, label),
+      items: [
+        for (final a in accounts)
+          DropdownMenuItem(
+            value: a.id,
+            child: Text('${a.name} (${a.currency.code})'),
+          ),
+      ],
+      onChanged: (id) {
+        if (id != null) onChanged(accounts.firstWhere((a) => a.id == id));
+      },
     );
   }
 }

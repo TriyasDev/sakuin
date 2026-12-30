@@ -18,6 +18,18 @@ enum Currency {
   static Currency fromCode(String code) =>
       values.firstWhere((c) => c.code == code, orElse: () => idr);
 
+  /// Teks isian -> satuan terkecil. "1.000,50" (USD) -> 100050
+  int parse(String text) {
+    final parts = text.replaceAll('.', '').split(',');
+    final whole = int.tryParse(parts.first) ?? 0;
+    if (decimals == 0) return whole;
+    final cents = parts.length > 1 ? parts[1].padRight(2, '0') : '00';
+    return whole * 100 + (int.tryParse(cents.substring(0, 2)) ?? 0);
+  }
+
+  /// Satuan terkecil -> teks isian tanpa simbol.
+  String input(int value) => format(value.abs()).substring(symbol.length + 1);
+
   /// 1250 (USD) -> "US$ 12,50"
   String format(int value) {
     final abs = value.abs();
