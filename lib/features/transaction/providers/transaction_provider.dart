@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../shared/models/account_model.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../models/transaction_category.dart';
 import '../models/transaction_suggestion.dart';
@@ -15,6 +16,9 @@ class TransactionProvider extends ChangeNotifier {
   StreamSubscription<List<TransactionItem>>? _sub;
   List<TransactionItem> _items = const [];
   bool _loaded = false;
+  StreamSubscription<List<Account>>? _accountSub;
+  List<Account> _accounts = const [];
+  List<Account> get allAccounts => _accounts;
 
   TransactionProvider(this._repo) {
     _sub = _repo.watchAll().listen((list) {
@@ -22,6 +26,21 @@ class TransactionProvider extends ChangeNotifier {
       _loaded = true;
       notifyListeners();
     });
+    _accountSub = _repo.watchAccounts().listen((list) {
+      _accounts = list;
+      notifyListeners();
+    });
+  }
+
+  List<Account> get accounts => _accounts.where((a) => !a.archived).toList();
+  int balanceOf(Account account) => account.balance(_items);
+  Future<void> saveAccount(Account account) => _repo.upsertAccount(account);
+
+  Currency currencyOfName(String wallet) {
+    for (final a in _accounts) {
+      if (a.name == wallet) return a.currency;
+    }
+    return Currency.idr;
   }
 
   /// Terurut dari terbaru ke terlama.
@@ -38,6 +57,10 @@ class TransactionProvider extends ChangeNotifier {
     String note = '',
     String wallet = 'Utama',
     DateTime? time,
+    String? toAccountId,
+    int? toAmount,
+    String party = '',
+    int? baseAmount,
   }) async {
     final item = TransactionItem(
       id: _newId(),
@@ -50,6 +73,10 @@ class TransactionProvider extends ChangeNotifier {
       amount: amount,
       type: type,
       time: time ?? DateTime.now(),
+      toAccountId: toAccountId,
+      toAmount: toAmount,
+      party: party,
+      baseAmount: baseAmount,
     );
     _putLocal(item);
     await _repo.upsert(item);
@@ -96,6 +123,7 @@ class TransactionProvider extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
+    _accountSub?.cancel();
     super.dispose();
   }
 }

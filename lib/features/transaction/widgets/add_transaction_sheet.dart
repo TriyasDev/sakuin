@@ -554,7 +554,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 /// (child) tidak ikut dibangun ulang di setiap frame.
 class KeyboardPadding extends StatelessWidget {
   final Widget child;
-  const KeyboardPadding({required this.child});
+  const KeyboardPadding({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -744,6 +744,7 @@ class CategoryGrid extends StatelessWidget {
   final ValueChanged<TransactionCategory> onSelected;
 
   const CategoryGrid({
+    super.key,
     required this.categories,
     required this.selected,
     required this.onSelected,

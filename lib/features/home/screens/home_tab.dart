@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../../transaction/models/transaction_suggestion.dart';
 import '../../transaction/widgets/quick_add_bar.dart';
+import '../../account/widgets/account_strip.dart';
 
 const _months = [
   'Jan',
@@ -151,6 +152,9 @@ class _HomeTabState extends State<HomeTab> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+              AccountStrip(hidden: _hidden),
+              //              const SizedBox(height: 20),
+
               const SizedBox(height: 20),
               QuickAddBar(
                 suggestions: widget.suggestions,

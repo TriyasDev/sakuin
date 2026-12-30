@@ -13,25 +13,85 @@ class TransactionRecords extends Table {
   TextColumn get type => text()();
   TextColumn get receipt => text().nullable()();
   DateTimeColumn get time => dateTime()();
+  TextColumn get accountId => text().nullable()();
+  TextColumn get toAccountId => text().nullable()(); // tujuan transfer
+  IntColumn get toAmount => integer().nullable()(); // diterima akun tujuan
+  TextColumn get party => text().withDefault(const Constant(''))(); // dari/ke
+  IntColumn get baseAmount => integer().nullable()(); // nilai rupiah
 
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [TransactionRecords])
+@DataClassName('AccountRecord')
+class Accounts extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text().withLength(min: 1, max: 40).unique()();
+  TextColumn get kind => text()();
+  TextColumn get currency => text().withDefault(const Constant('IDR'))();
+  IntColumn get openingBalance => integer().withDefault(const Constant(0))();
+  RealColumn get openingRate => real().withDefault(const Constant(1))();
+  IntColumn get color => integer()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [TransactionRecords, Accounts])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'sakuin'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: (m, from, to) async {
+    onCreate: (m) async {
+      await m.createAll();
+      await _ensureMainAccount();
+    },
+    onUpgrade: (m, from, to) => transaction(() async {
       if (from < 2) {
         await m.addColumn(transactionRecords, transactionRecords.receipt);
       }
-    },
+      if (from < 3) {
+        await m.createTable(accounts);
+        await m.addColumn(transactionRecords, transactionRecords.accountId);
+        await m.addColumn(transactionRecords, transactionRecords.toAccountId);
+        await m.addColumn(transactionRecords, transactionRecords.toAmount);
+        await m.addColumn(transactionRecords, transactionRecords.party);
+        await m.addColumn(transactionRecords, transactionRecords.baseAmount);
+
+        // Buat akun dari nama dompet lama, lalu hubungkan transaksinya.
+        await customStatement('''
+          INSERT INTO accounts (id, name, kind, color)
+          SELECT 'acc-' || lower(hex(randomblob(8))), wallet,
+            CASE
+              WHEN wallet IN ('GoPay', 'DANA', 'OVO') THEN 'ewallet'
+              WHEN wallet IN ('Utama', 'Tunai') THEN 'cash'
+              ELSE 'bank'
+            END,
+            4278285762
+          FROM transaction_records GROUP BY wallet
+        ''');
+        await customStatement('''
+          UPDATE transaction_records SET account_id =
+            (SELECT id FROM accounts WHERE accounts.name = wallet)
+        ''');
+        await _ensureMainAccount();
+      }
+    }),
+  );
+
+  Future<void> _ensureMainAccount() => into(accounts).insert(
+    AccountsCompanion.insert(
+      id: 'acc-main',
+      name: 'Utama',
+      kind: 'cash',
+      color: 0xFF0175C2,
+    ),
+    mode: InsertMode.insertOrIgnore,
   );
 }

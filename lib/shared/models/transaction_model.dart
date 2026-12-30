@@ -13,6 +13,14 @@ class TransactionItem {
   final int amount;
   final TransactionType type;
   final DateTime time;
+  final String? accountId;
+  final String? toAccountId;
+  final int? toAmount;
+  final String party;
+  final int? baseAmount;
+
+  /// Nilai rupiah, dipakai untuk total lintas mata uang.
+  int get idrAmount => baseAmount ?? amount;
 
   const TransactionItem({
     required this.id,
@@ -25,6 +33,11 @@ class TransactionItem {
     required this.amount,
     required this.type,
     required this.time,
+    this.accountId,
+    this.toAccountId,
+    this.toAmount,
+    this.party = '',
+    this.baseAmount,
   });
 
   TransactionItem copyWith({
@@ -38,6 +51,11 @@ class TransactionItem {
     int? amount,
     TransactionType? type,
     DateTime? time,
+    String? accountId,
+    String? toAccountId,
+    int? toAmount,
+    String? party,
+    int? baseAmount,
   }) {
     return TransactionItem(
       id: id ?? this.id,
@@ -50,6 +68,11 @@ class TransactionItem {
       amount: amount ?? this.amount,
       type: type ?? this.type,
       time: time ?? this.time,
+      accountId: accountId ?? this.accountId,
+      toAccountId: toAccountId ?? this.toAccountId,
+      toAmount: toAmount ?? this.toAmount,
+      party: party ?? this.party,
+      baseAmount: baseAmount ?? this.baseAmount,
     );
   }
 }

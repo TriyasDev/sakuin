@@ -100,6 +100,60 @@ class $TransactionRecordsTable extends TransactionRecords
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _toAccountIdMeta = const VerificationMeta(
+    'toAccountId',
+  );
+  @override
+  late final GeneratedColumn<String> toAccountId = GeneratedColumn<String>(
+    'to_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _toAmountMeta = const VerificationMeta(
+    'toAmount',
+  );
+  @override
+  late final GeneratedColumn<int> toAmount = GeneratedColumn<int>(
+    'to_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _partyMeta = const VerificationMeta('party');
+  @override
+  late final GeneratedColumn<String> party = GeneratedColumn<String>(
+    'party',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _baseAmountMeta = const VerificationMeta(
+    'baseAmount',
+  );
+  @override
+  late final GeneratedColumn<int> baseAmount = GeneratedColumn<int>(
+    'base_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -111,6 +165,11 @@ class $TransactionRecordsTable extends TransactionRecords
     type,
     receipt,
     time,
+    accountId,
+    toAccountId,
+    toAmount,
+    party,
+    baseAmount,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -187,6 +246,39 @@ class $TransactionRecordsTable extends TransactionRecords
     } else if (isInserting) {
       context.missing(_timeMeta);
     }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
+    if (data.containsKey('to_account_id')) {
+      context.handle(
+        _toAccountIdMeta,
+        toAccountId.isAcceptableOrUnknown(
+          data['to_account_id']!,
+          _toAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('to_amount')) {
+      context.handle(
+        _toAmountMeta,
+        toAmount.isAcceptableOrUnknown(data['to_amount']!, _toAmountMeta),
+      );
+    }
+    if (data.containsKey('party')) {
+      context.handle(
+        _partyMeta,
+        party.isAcceptableOrUnknown(data['party']!, _partyMeta),
+      );
+    }
+    if (data.containsKey('base_amount')) {
+      context.handle(
+        _baseAmountMeta,
+        baseAmount.isAcceptableOrUnknown(data['base_amount']!, _baseAmountMeta),
+      );
+    }
     return context;
   }
 
@@ -232,6 +324,26 @@ class $TransactionRecordsTable extends TransactionRecords
         DriftSqlType.dateTime,
         data['${effectivePrefix}time'],
       )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      ),
+      toAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_account_id'],
+      ),
+      toAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}to_amount'],
+      ),
+      party: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}party'],
+      )!,
+      baseAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}base_amount'],
+      ),
     );
   }
 
@@ -252,6 +364,11 @@ class TransactionRecord extends DataClass
   final String type;
   final String? receipt;
   final DateTime time;
+  final String? accountId;
+  final String? toAccountId;
+  final int? toAmount;
+  final String party;
+  final int? baseAmount;
   const TransactionRecord({
     required this.id,
     required this.title,
@@ -262,6 +379,11 @@ class TransactionRecord extends DataClass
     required this.type,
     this.receipt,
     required this.time,
+    this.accountId,
+    this.toAccountId,
+    this.toAmount,
+    required this.party,
+    this.baseAmount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -277,6 +399,19 @@ class TransactionRecord extends DataClass
       map['receipt'] = Variable<String>(receipt);
     }
     map['time'] = Variable<DateTime>(time);
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<String>(accountId);
+    }
+    if (!nullToAbsent || toAccountId != null) {
+      map['to_account_id'] = Variable<String>(toAccountId);
+    }
+    if (!nullToAbsent || toAmount != null) {
+      map['to_amount'] = Variable<int>(toAmount);
+    }
+    map['party'] = Variable<String>(party);
+    if (!nullToAbsent || baseAmount != null) {
+      map['base_amount'] = Variable<int>(baseAmount);
+    }
     return map;
   }
 
@@ -293,6 +428,19 @@ class TransactionRecord extends DataClass
           ? const Value.absent()
           : Value(receipt),
       time: Value(time),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
+      toAccountId: toAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAccountId),
+      toAmount: toAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAmount),
+      party: Value(party),
+      baseAmount: baseAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseAmount),
     );
   }
 
@@ -311,6 +459,11 @@ class TransactionRecord extends DataClass
       type: serializer.fromJson<String>(json['type']),
       receipt: serializer.fromJson<String?>(json['receipt']),
       time: serializer.fromJson<DateTime>(json['time']),
+      accountId: serializer.fromJson<String?>(json['accountId']),
+      toAccountId: serializer.fromJson<String?>(json['toAccountId']),
+      toAmount: serializer.fromJson<int?>(json['toAmount']),
+      party: serializer.fromJson<String>(json['party']),
+      baseAmount: serializer.fromJson<int?>(json['baseAmount']),
     );
   }
   @override
@@ -326,6 +479,11 @@ class TransactionRecord extends DataClass
       'type': serializer.toJson<String>(type),
       'receipt': serializer.toJson<String?>(receipt),
       'time': serializer.toJson<DateTime>(time),
+      'accountId': serializer.toJson<String?>(accountId),
+      'toAccountId': serializer.toJson<String?>(toAccountId),
+      'toAmount': serializer.toJson<int?>(toAmount),
+      'party': serializer.toJson<String>(party),
+      'baseAmount': serializer.toJson<int?>(baseAmount),
     };
   }
 
@@ -339,6 +497,11 @@ class TransactionRecord extends DataClass
     String? type,
     Value<String?> receipt = const Value.absent(),
     DateTime? time,
+    Value<String?> accountId = const Value.absent(),
+    Value<String?> toAccountId = const Value.absent(),
+    Value<int?> toAmount = const Value.absent(),
+    String? party,
+    Value<int?> baseAmount = const Value.absent(),
   }) => TransactionRecord(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -349,6 +512,11 @@ class TransactionRecord extends DataClass
     type: type ?? this.type,
     receipt: receipt.present ? receipt.value : this.receipt,
     time: time ?? this.time,
+    accountId: accountId.present ? accountId.value : this.accountId,
+    toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
+    toAmount: toAmount.present ? toAmount.value : this.toAmount,
+    party: party ?? this.party,
+    baseAmount: baseAmount.present ? baseAmount.value : this.baseAmount,
   );
   TransactionRecord copyWithCompanion(TransactionRecordsCompanion data) {
     return TransactionRecord(
@@ -361,6 +529,15 @@ class TransactionRecord extends DataClass
       type: data.type.present ? data.type.value : this.type,
       receipt: data.receipt.present ? data.receipt.value : this.receipt,
       time: data.time.present ? data.time.value : this.time,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      toAccountId: data.toAccountId.present
+          ? data.toAccountId.value
+          : this.toAccountId,
+      toAmount: data.toAmount.present ? data.toAmount.value : this.toAmount,
+      party: data.party.present ? data.party.value : this.party,
+      baseAmount: data.baseAmount.present
+          ? data.baseAmount.value
+          : this.baseAmount,
     );
   }
 
@@ -375,7 +552,12 @@ class TransactionRecord extends DataClass
           ..write('amount: $amount, ')
           ..write('type: $type, ')
           ..write('receipt: $receipt, ')
-          ..write('time: $time')
+          ..write('time: $time, ')
+          ..write('accountId: $accountId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('toAmount: $toAmount, ')
+          ..write('party: $party, ')
+          ..write('baseAmount: $baseAmount')
           ..write(')'))
         .toString();
   }
@@ -391,6 +573,11 @@ class TransactionRecord extends DataClass
     type,
     receipt,
     time,
+    accountId,
+    toAccountId,
+    toAmount,
+    party,
+    baseAmount,
   );
   @override
   bool operator ==(Object other) =>
@@ -404,7 +591,12 @@ class TransactionRecord extends DataClass
           other.amount == this.amount &&
           other.type == this.type &&
           other.receipt == this.receipt &&
-          other.time == this.time);
+          other.time == this.time &&
+          other.accountId == this.accountId &&
+          other.toAccountId == this.toAccountId &&
+          other.toAmount == this.toAmount &&
+          other.party == this.party &&
+          other.baseAmount == this.baseAmount);
 }
 
 class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
@@ -417,6 +609,11 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
   final Value<String> type;
   final Value<String?> receipt;
   final Value<DateTime> time;
+  final Value<String?> accountId;
+  final Value<String?> toAccountId;
+  final Value<int?> toAmount;
+  final Value<String> party;
+  final Value<int?> baseAmount;
   final Value<int> rowid;
   const TransactionRecordsCompanion({
     this.id = const Value.absent(),
@@ -428,6 +625,11 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     this.type = const Value.absent(),
     this.receipt = const Value.absent(),
     this.time = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.toAmount = const Value.absent(),
+    this.party = const Value.absent(),
+    this.baseAmount = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransactionRecordsCompanion.insert({
@@ -440,6 +642,11 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     required String type,
     this.receipt = const Value.absent(),
     required DateTime time,
+    this.accountId = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.toAmount = const Value.absent(),
+    this.party = const Value.absent(),
+    this.baseAmount = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -457,6 +664,11 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     Expression<String>? type,
     Expression<String>? receipt,
     Expression<DateTime>? time,
+    Expression<String>? accountId,
+    Expression<String>? toAccountId,
+    Expression<int>? toAmount,
+    Expression<String>? party,
+    Expression<int>? baseAmount,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -469,6 +681,11 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
       if (type != null) 'type': type,
       if (receipt != null) 'receipt': receipt,
       if (time != null) 'time': time,
+      if (accountId != null) 'account_id': accountId,
+      if (toAccountId != null) 'to_account_id': toAccountId,
+      if (toAmount != null) 'to_amount': toAmount,
+      if (party != null) 'party': party,
+      if (baseAmount != null) 'base_amount': baseAmount,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -483,6 +700,11 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     Value<String>? type,
     Value<String?>? receipt,
     Value<DateTime>? time,
+    Value<String?>? accountId,
+    Value<String?>? toAccountId,
+    Value<int?>? toAmount,
+    Value<String>? party,
+    Value<int?>? baseAmount,
     Value<int>? rowid,
   }) {
     return TransactionRecordsCompanion(
@@ -495,6 +717,11 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
       type: type ?? this.type,
       receipt: receipt ?? this.receipt,
       time: time ?? this.time,
+      accountId: accountId ?? this.accountId,
+      toAccountId: toAccountId ?? this.toAccountId,
+      toAmount: toAmount ?? this.toAmount,
+      party: party ?? this.party,
+      baseAmount: baseAmount ?? this.baseAmount,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -529,6 +756,21 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
     if (time.present) {
       map['time'] = Variable<DateTime>(time.value);
     }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (toAccountId.present) {
+      map['to_account_id'] = Variable<String>(toAccountId.value);
+    }
+    if (toAmount.present) {
+      map['to_amount'] = Variable<int>(toAmount.value);
+    }
+    if (party.present) {
+      map['party'] = Variable<String>(party.value);
+    }
+    if (baseAmount.present) {
+      map['base_amount'] = Variable<int>(baseAmount.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -547,6 +789,527 @@ class TransactionRecordsCompanion extends UpdateCompanion<TransactionRecord> {
           ..write('type: $type, ')
           ..write('receipt: $receipt, ')
           ..write('time: $time, ')
+          ..write('accountId: $accountId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('toAmount: $toAmount, ')
+          ..write('party: $party, ')
+          ..write('baseAmount: $baseAmount, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AccountsTable extends Accounts
+    with TableInfo<$AccountsTable, AccountRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 40,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('IDR'),
+  );
+  static const VerificationMeta _openingBalanceMeta = const VerificationMeta(
+    'openingBalance',
+  );
+  @override
+  late final GeneratedColumn<int> openingBalance = GeneratedColumn<int>(
+    'opening_balance',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _openingRateMeta = const VerificationMeta(
+    'openingRate',
+  );
+  @override
+  late final GeneratedColumn<double> openingRate = GeneratedColumn<double>(
+    'opening_rate',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+    'color',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _archivedMeta = const VerificationMeta(
+    'archived',
+  );
+  @override
+  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
+    'archived',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("archived" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    kind,
+    currency,
+    openingBalance,
+    openingRate,
+    color,
+    archived,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'accounts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AccountRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    }
+    if (data.containsKey('opening_balance')) {
+      context.handle(
+        _openingBalanceMeta,
+        openingBalance.isAcceptableOrUnknown(
+          data['opening_balance']!,
+          _openingBalanceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('opening_rate')) {
+      context.handle(
+        _openingRateMeta,
+        openingRate.isAcceptableOrUnknown(
+          data['opening_rate']!,
+          _openingRateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorMeta);
+    }
+    if (data.containsKey('archived')) {
+      context.handle(
+        _archivedMeta,
+        archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AccountRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      openingBalance: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}opening_balance'],
+      )!,
+      openingRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}opening_rate'],
+      )!,
+      color: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color'],
+      )!,
+      archived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}archived'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountsTable createAlias(String alias) {
+    return $AccountsTable(attachedDatabase, alias);
+  }
+}
+
+class AccountRecord extends DataClass implements Insertable<AccountRecord> {
+  final String id;
+  final String name;
+  final String kind;
+  final String currency;
+  final int openingBalance;
+  final double openingRate;
+  final int color;
+  final bool archived;
+  const AccountRecord({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.currency,
+    required this.openingBalance,
+    required this.openingRate,
+    required this.color,
+    required this.archived,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['kind'] = Variable<String>(kind);
+    map['currency'] = Variable<String>(currency);
+    map['opening_balance'] = Variable<int>(openingBalance);
+    map['opening_rate'] = Variable<double>(openingRate);
+    map['color'] = Variable<int>(color);
+    map['archived'] = Variable<bool>(archived);
+    return map;
+  }
+
+  AccountsCompanion toCompanion(bool nullToAbsent) {
+    return AccountsCompanion(
+      id: Value(id),
+      name: Value(name),
+      kind: Value(kind),
+      currency: Value(currency),
+      openingBalance: Value(openingBalance),
+      openingRate: Value(openingRate),
+      color: Value(color),
+      archived: Value(archived),
+    );
+  }
+
+  factory AccountRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountRecord(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      kind: serializer.fromJson<String>(json['kind']),
+      currency: serializer.fromJson<String>(json['currency']),
+      openingBalance: serializer.fromJson<int>(json['openingBalance']),
+      openingRate: serializer.fromJson<double>(json['openingRate']),
+      color: serializer.fromJson<int>(json['color']),
+      archived: serializer.fromJson<bool>(json['archived']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'kind': serializer.toJson<String>(kind),
+      'currency': serializer.toJson<String>(currency),
+      'openingBalance': serializer.toJson<int>(openingBalance),
+      'openingRate': serializer.toJson<double>(openingRate),
+      'color': serializer.toJson<int>(color),
+      'archived': serializer.toJson<bool>(archived),
+    };
+  }
+
+  AccountRecord copyWith({
+    String? id,
+    String? name,
+    String? kind,
+    String? currency,
+    int? openingBalance,
+    double? openingRate,
+    int? color,
+    bool? archived,
+  }) => AccountRecord(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    currency: currency ?? this.currency,
+    openingBalance: openingBalance ?? this.openingBalance,
+    openingRate: openingRate ?? this.openingRate,
+    color: color ?? this.color,
+    archived: archived ?? this.archived,
+  );
+  AccountRecord copyWithCompanion(AccountsCompanion data) {
+    return AccountRecord(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      openingBalance: data.openingBalance.present
+          ? data.openingBalance.value
+          : this.openingBalance,
+      openingRate: data.openingRate.present
+          ? data.openingRate.value
+          : this.openingRate,
+      color: data.color.present ? data.color.value : this.color,
+      archived: data.archived.present ? data.archived.value : this.archived,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountRecord(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('currency: $currency, ')
+          ..write('openingBalance: $openingBalance, ')
+          ..write('openingRate: $openingRate, ')
+          ..write('color: $color, ')
+          ..write('archived: $archived')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    kind,
+    currency,
+    openingBalance,
+    openingRate,
+    color,
+    archived,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountRecord &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.kind == this.kind &&
+          other.currency == this.currency &&
+          other.openingBalance == this.openingBalance &&
+          other.openingRate == this.openingRate &&
+          other.color == this.color &&
+          other.archived == this.archived);
+}
+
+class AccountsCompanion extends UpdateCompanion<AccountRecord> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> kind;
+  final Value<String> currency;
+  final Value<int> openingBalance;
+  final Value<double> openingRate;
+  final Value<int> color;
+  final Value<bool> archived;
+  final Value<int> rowid;
+  const AccountsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.openingBalance = const Value.absent(),
+    this.openingRate = const Value.absent(),
+    this.color = const Value.absent(),
+    this.archived = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountsCompanion.insert({
+    required String id,
+    required String name,
+    required String kind,
+    this.currency = const Value.absent(),
+    this.openingBalance = const Value.absent(),
+    this.openingRate = const Value.absent(),
+    required int color,
+    this.archived = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       kind = Value(kind),
+       color = Value(color);
+  static Insertable<AccountRecord> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? kind,
+    Expression<String>? currency,
+    Expression<int>? openingBalance,
+    Expression<double>? openingRate,
+    Expression<int>? color,
+    Expression<bool>? archived,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (kind != null) 'kind': kind,
+      if (currency != null) 'currency': currency,
+      if (openingBalance != null) 'opening_balance': openingBalance,
+      if (openingRate != null) 'opening_rate': openingRate,
+      if (color != null) 'color': color,
+      if (archived != null) 'archived': archived,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? kind,
+    Value<String>? currency,
+    Value<int>? openingBalance,
+    Value<double>? openingRate,
+    Value<int>? color,
+    Value<bool>? archived,
+    Value<int>? rowid,
+  }) {
+    return AccountsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      currency: currency ?? this.currency,
+      openingBalance: openingBalance ?? this.openingBalance,
+      openingRate: openingRate ?? this.openingRate,
+      color: color ?? this.color,
+      archived: archived ?? this.archived,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (openingBalance.present) {
+      map['opening_balance'] = Variable<int>(openingBalance.value);
+    }
+    if (openingRate.present) {
+      map['opening_rate'] = Variable<double>(openingRate.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
+    }
+    if (archived.present) {
+      map['archived'] = Variable<bool>(archived.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('currency: $currency, ')
+          ..write('openingBalance: $openingBalance, ')
+          ..write('openingRate: $openingRate, ')
+          ..write('color: $color, ')
+          ..write('archived: $archived, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -558,11 +1321,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $TransactionRecordsTable transactionRecords =
       $TransactionRecordsTable(this);
+  late final $AccountsTable accounts = $AccountsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [transactionRecords];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    transactionRecords,
+    accounts,
+  ];
 }
 
 typedef $$TransactionRecordsTableCreateCompanionBuilder =
@@ -576,6 +1343,11 @@ typedef $$TransactionRecordsTableCreateCompanionBuilder =
       required String type,
       Value<String?> receipt,
       required DateTime time,
+      Value<String?> accountId,
+      Value<String?> toAccountId,
+      Value<int?> toAmount,
+      Value<String> party,
+      Value<int?> baseAmount,
       Value<int> rowid,
     });
 typedef $$TransactionRecordsTableUpdateCompanionBuilder =
@@ -589,6 +1361,11 @@ typedef $$TransactionRecordsTableUpdateCompanionBuilder =
       Value<String> type,
       Value<String?> receipt,
       Value<DateTime> time,
+      Value<String?> accountId,
+      Value<String?> toAccountId,
+      Value<int?> toAmount,
+      Value<String> party,
+      Value<int?> baseAmount,
       Value<int> rowid,
     });
 
@@ -643,6 +1420,31 @@ class $$TransactionRecordsTableFilterComposer
 
   ColumnFilters<DateTime> get time => $composableBuilder(
     column: $table.time,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get toAmount => $composableBuilder(
+    column: $table.toAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get party => $composableBuilder(
+    column: $table.party,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get baseAmount => $composableBuilder(
+    column: $table.baseAmount,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -700,6 +1502,31 @@ class $$TransactionRecordsTableOrderingComposer
     column: $table.time,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get toAmount => $composableBuilder(
+    column: $table.toAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get party => $composableBuilder(
+    column: $table.party,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get baseAmount => $composableBuilder(
+    column: $table.baseAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TransactionRecordsTableAnnotationComposer
@@ -737,6 +1564,25 @@ class $$TransactionRecordsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get time =>
       $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get toAmount =>
+      $composableBuilder(column: $table.toAmount, builder: (column) => column);
+
+  GeneratedColumn<String> get party =>
+      $composableBuilder(column: $table.party, builder: (column) => column);
+
+  GeneratedColumn<int> get baseAmount => $composableBuilder(
+    column: $table.baseAmount,
+    builder: (column) => column,
+  );
 }
 
 class $$TransactionRecordsTableTableManager
@@ -788,6 +1634,11 @@ class $$TransactionRecordsTableTableManager
                 Value<String> type = const Value.absent(),
                 Value<String?> receipt = const Value.absent(),
                 Value<DateTime> time = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
+                Value<String?> toAccountId = const Value.absent(),
+                Value<int?> toAmount = const Value.absent(),
+                Value<String> party = const Value.absent(),
+                Value<int?> baseAmount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionRecordsCompanion(
                 id: id,
@@ -799,6 +1650,11 @@ class $$TransactionRecordsTableTableManager
                 type: type,
                 receipt: receipt,
                 time: time,
+                accountId: accountId,
+                toAccountId: toAccountId,
+                toAmount: toAmount,
+                party: party,
+                baseAmount: baseAmount,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -812,6 +1668,11 @@ class $$TransactionRecordsTableTableManager
                 required String type,
                 Value<String?> receipt = const Value.absent(),
                 required DateTime time,
+                Value<String?> accountId = const Value.absent(),
+                Value<String?> toAccountId = const Value.absent(),
+                Value<int?> toAmount = const Value.absent(),
+                Value<String> party = const Value.absent(),
+                Value<int?> baseAmount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionRecordsCompanion.insert(
                 id: id,
@@ -823,6 +1684,11 @@ class $$TransactionRecordsTableTableManager
                 type: type,
                 receipt: receipt,
                 time: time,
+                accountId: accountId,
+                toAccountId: toAccountId,
+                toAmount: toAmount,
+                party: party,
+                baseAmount: baseAmount,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -865,10 +1731,280 @@ typedef $$TransactionRecordsTableProcessedTableManager =
       TransactionRecord,
       PrefetchHooks Function()
     >;
+typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
+  required String id,
+  required String name,
+  required String kind,
+  Value<String> currency,
+  Value<int> openingBalance,
+  Value<double> openingRate,
+  required int color,
+  Value<bool> archived,
+  Value<int> rowid,
+});
+typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> kind,
+  Value<String> currency,
+  Value<int> openingBalance,
+  Value<double> openingRate,
+  Value<int> color,
+  Value<bool> archived,
+  Value<int> rowid,
+});
+
+class $$AccountsTableFilterComposer
+    extends Composer<_$AppDatabase, $AccountsTable> {
+  $$AccountsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get openingBalance => $composableBuilder(
+    column: $table.openingBalance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get openingRate => $composableBuilder(
+    column: $table.openingRate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AccountsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AccountsTable> {
+  $$AccountsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get openingBalance => $composableBuilder(
+    column: $table.openingBalance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get openingRate => $composableBuilder(
+    column: $table.openingRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AccountsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AccountsTable> {
+  $$AccountsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<int> get openingBalance => $composableBuilder(
+    column: $table.openingBalance,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get openingRate => $composableBuilder(
+    column: $table.openingRate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<bool> get archived =>
+      $composableBuilder(column: $table.archived, builder: (column) => column);
+}
+
+class $$AccountsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AccountsTable,
+          AccountRecord,
+          $$AccountsTableFilterComposer,
+          $$AccountsTableOrderingComposer,
+          $$AccountsTableAnnotationComposer,
+          $$AccountsTableCreateCompanionBuilder,
+          $$AccountsTableUpdateCompanionBuilder,
+          (
+            AccountRecord,
+            BaseReferences<_$AppDatabase, $AccountsTable, AccountRecord>,
+          ),
+          AccountRecord,
+          PrefetchHooks Function()
+        > {
+  $$AccountsTableTableManager(_$AppDatabase db, $AccountsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AccountsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AccountsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<int> openingBalance = const Value.absent(),
+                Value<double> openingRate = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<bool> archived = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountsCompanion(
+                id: id,
+                name: name,
+                kind: kind,
+                currency: currency,
+                openingBalance: openingBalance,
+                openingRate: openingRate,
+                color: color,
+                archived: archived,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String kind,
+                Value<String> currency = const Value.absent(),
+                Value<int> openingBalance = const Value.absent(),
+                Value<double> openingRate = const Value.absent(),
+                required int color,
+                Value<bool> archived = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountsCompanion.insert(
+                id: id,
+                name: name,
+                kind: kind,
+                currency: currency,
+                openingBalance: openingBalance,
+                openingRate: openingRate,
+                color: color,
+                archived: archived,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AccountsTable, AccountRecord>(table),
+                  BaseReferences<_$AppDatabase, $AccountsTable, AccountRecord>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AccountsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AccountsTable,
+      AccountRecord,
+      $$AccountsTableFilterComposer,
+      $$AccountsTableOrderingComposer,
+      $$AccountsTableAnnotationComposer,
+      $$AccountsTableCreateCompanionBuilder,
+      $$AccountsTableUpdateCompanionBuilder,
+      (
+        AccountRecord,
+        BaseReferences<_$AppDatabase, $AccountsTable, AccountRecord>,
+      ),
+      AccountRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
   $$TransactionRecordsTableTableManager get transactionRecords =>
       $$TransactionRecordsTableTableManager(_db, _db.transactionRecords);
+  $$AccountsTableTableManager get accounts =>
+      $$AccountsTableTableManager(_db, _db.accounts);
 }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
+import '../../../shared/models/account_model.dart';
 import '../../../shared/widgets/nav_bottom.dart';
 import '../../history/screens/history_screen.dart';
 import '../../profile/screens/profile_screen.dart';
@@ -64,7 +65,10 @@ class _HomeScreenState extends State<HomeScreen>
     'Des',
   ];
 
-  FinanceSummary _summarize(List<TransactionItem> items) {
+  FinanceSummary _summarize(
+    List<TransactionItem> items,
+    List<Account> accounts,
+  ) {
     final now = DateTime.now();
     var balance = 0, income = 0, expense = 0;
 
@@ -72,17 +76,19 @@ class _HomeScreenState extends State<HomeScreen>
       final thisMonth =
           item.time.year == now.year && item.time.month == now.month;
       if (item.type == TransactionType.income) {
-        balance += item.amount;
-        if (thisMonth) income += item.amount;
+        balance += item.idrAmount;
+        if (thisMonth) income += item.idrAmount;
       } else if (item.type == TransactionType.expense) {
-        balance -= item.amount;
-        if (thisMonth) expense += item.amount;
+        balance -= item.idrAmount;
+        if (thisMonth) expense += item.idrAmount;
       }
     }
 
     return FinanceSummary(
       periodLabel: '${_months[now.month - 1]} ${now.year}',
-      totalBalance: balance,
+      totalBalance: accounts.isEmpty
+          ? balance
+          : accounts.fold<int>(0, (sum, a) => sum + a.idrValue(items)),
       totalIncome: income,
       totalExpense: expense,
       budgetLimit: _budgetLimit,
@@ -149,12 +155,18 @@ class _HomeScreenState extends State<HomeScreen>
       title: draft.note.isEmpty ? draft.category.label : draft.note,
       category: draft.category.label,
       time: draft.timestamp,
+      note: draft.note,
+      wallet: draft.wallet,
+      toAccountId: draft.toAccountId,
+      toAmount: draft.toAmount,
+      party: draft.party,
+      baseAmount: draft.baseAmount,
     );
     if (!mounted) return;
     _showSaved(
       photo != null && receipt == null
           ? 'Tersimpan, tetapi foto nota gagal disimpan'
-          : '${draft.category.label} Rp ${formatThousands(draft.amount)} tersimpan',
+          : '${draft.category.label} ${tx.currencyOfName(draft.wallet).format(draft.amount)} tersimpan',
     );
   }
 
@@ -232,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen>
               children: [
                 HomeTab(
                   userName: _nameFromEmail,
-                  summary: _summarize(items),
+                  summary: _summarize(items, tx.accounts),
                   transactions: items.take(3).toList(),
                   onSeeAllPressed: () => _selectTab(1),
                   suggestions: tx.suggestionsFor(TransactionType.expense),
