@@ -2,18 +2,20 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/models/account_model.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../models/transaction_category.dart';
-import '../repositories/receipt_storage.dart'; // ← TAMBAH (ReceiptStorage)
+import '../providers/transaction_scope.dart';
+import '../../account/widgets/balance_warning.dart';
+import '../../account/widgets/money_input.dart';
+import '../repositories/receipt_storage.dart';
 import 'add_transaction_sheet.dart'
     show
         CategoryGrid,
         KeyboardPadding,
-        amountFormatters,
         fieldDecoration,
         fieldText,
-        formatDateTimeId,
-        formatThousands;
+        formatDateTimeId;
 import 'receipt_field.dart'; // ← TAMBAH (pickReceiptPhoto)
 import 'receipt_reader.dart'; // ← tetap (readReceiptTotal)
 import 'receipt_view.dart';
@@ -58,8 +60,16 @@ class _DetailSheet extends StatefulWidget {
 
 class _DetailSheetState extends State<_DetailSheet> {
   late final _amountC = TextEditingController(
-    text: formatThousands(widget.item.amount),
+    text: _currency.input(widget.item.amount),
   );
+  late final _partyC = TextEditingController(text: widget.item.party);
+  late final _toAmountC = TextEditingController(
+    text: _crossCurrency && widget.item.toAmount != null
+        ? _toAccount!.currency.input(widget.item.toAmount!)
+        : '',
+  );
+  late final _rateC = TextEditingController(text: _initialRate);
+  late String? _toId = widget.item.toAccountId;
   late final _titleC = TextEditingController(text: widget.item.title);
   late final _noteC = TextEditingController(text: widget.item.note);
 
@@ -71,20 +81,73 @@ class _DetailSheetState extends State<_DetailSheet> {
   late String _wallet = widget.item.wallet;
   late DateTime _time = widget.item.time;
 
-  late final _wallets = <String>{
-    'Utama',
-    'BCA',
-    'GoPay',
-    'Tunai',
-    'Mandiri',
-    widget.item.wallet, // dompet lama tidak boleh tergantikan diam-diam
-  }.toList();
+  List<Account> get _accounts => TransactionScope.read(context).allAccounts;
+
+  /// Akun aktif, ditambah akun yang sedang dipakai transaksi ini.
+  late final _choices = [
+    for (final a in _accounts)
+      if (!a.archived || a.name == _wallet || a.id == _toId) a,
+  ];
+
+  Account? get _account {
+    for (final a in _accounts) {
+      if (a.name == _wallet) return a;
+    }
+    return null;
+  }
+
+  Account? get _toAccount {
+    for (final a in _accounts) {
+      if (a.id == _toId) return a;
+    }
+    return null;
+  }
+
+  Currency get _currency => _account?.currency ?? Currency.idr;
+  bool get _foreign => _currency != Currency.idr;
+  bool get _isTransfer => _type.value == TransactionType.transfer;
+  bool get _crossCurrency =>
+      _toAccount != null && _toAccount!.currency != _currency;
+  int get _toAmount => _toAccount?.currency.parse(_toAmountC.text) ?? 0;
+  int get _rate => Currency.idr.parse(_rateC.text);
+
+  /// Kurs saat transaksi dicatat; jika belum ada, kurs akun.
+  String get _initialRate {
+    if (!_foreign) return '';
+    final item = widget.item;
+    final rate = item.baseAmount != null && item.amount > 0
+        ? item.baseAmount! * 100 / item.amount
+        : _account!.openingRate;
+    return Currency.idr.input(rate.round());
+  }
+
+  bool get _canSave =>
+      _amount > 0 &&
+      _titleC.text.trim().isNotEmpty &&
+      _categoryValid &&
+      (!_foreign || _rate > 0) &&
+      (!_isTransfer ||
+          _toAccount != null &&
+              _toAccount!.name != _wallet &&
+              (!_crossCurrency || _toAmount > 0));
+
+  void _changeWallet(String name) {
+    final old = _currency;
+    setState(() {
+      _wallet = name;
+      if (_toAccount?.name == name) _toId = null;
+      if (_currency != old) {
+        _amountC.clear(); // angka lama tidak berlaku di mata uang baru
+        _rateC.text = _foreign
+            ? Currency.idr.input(_account!.openingRate.round())
+            : '';
+      }
+    });
+  }
 
   late String? _receipt = widget.item.receipt;
 
-  bool _receiptDirty = false;
-
-  int get _amount => int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
+  int get _amount => _currency.parse(_amountC.text);
 
   bool get _categoryValid =>
       _type.value == TransactionType.transfer ||
@@ -97,6 +160,9 @@ class _DetailSheetState extends State<_DetailSheet> {
     _amountC.dispose();
     _titleC.dispose();
     _noteC.dispose();
+    _partyC.dispose();
+    _toAmountC.dispose();
+    _rateC.dispose();
     _type.dispose();
     _category.dispose();
     super.dispose();
@@ -111,6 +177,7 @@ class _DetailSheetState extends State<_DetailSheet> {
     } else if (type == TransactionType.transfer) {
       _category.value = 'Transfer';
     }
+    setState(() {});
   }
 
   Future<void> _pickTime() async {
@@ -140,13 +207,14 @@ class _DetailSheetState extends State<_DetailSheet> {
     if (path == null || !mounted) return;
 
     final amount = await readReceiptTotal(path);
-    if (!mounted) return;
+    // Simpan permanen sekarang; jika batal, dibersihkan saat app dibuka lagi.
+    final name = await ReceiptStorage.save(path);
+    if (name == null || !mounted) return;
 
     setState(() {
-      _receipt = path;
-      _receiptDirty = true;
-      if (amount != null) {
-        _amountC.text = formatThousands(amount);
+      _receipt = name;
+      if (amount != null && !_foreign) {
+        _amountC.text = _currency.input(amount);
       }
     });
   }
@@ -155,7 +223,6 @@ class _DetailSheetState extends State<_DetailSheet> {
     HapticFeedback.mediumImpact();
     setState(() {
       _receipt = null;
-      _receiptDirty = true;
     });
   }
 
@@ -237,24 +304,27 @@ class _DetailSheetState extends State<_DetailSheet> {
   }
 
   void _save() {
-    final oldReceipt = widget.item.receipt;
-    final newReceipt = _receipt;
+    final old = widget.item;
+    final transfer = _isTransfer;
+    final category = transfer ? 'Transfer' : _category.value;
 
-    // Jika nota diganti/dihapus, hapus file lama setelah sukses simpan.
-    if (_receiptDirty && oldReceipt != null && oldReceipt != newReceipt) {
-      ReceiptStorage.delete(oldReceipt);
-    }
-
-    final result = widget.item.copyWith(
+    // Dibuat baru (bukan copyWith) agar nota/tujuan bisa dikosongkan.
+    final result = TransactionItem(
+      id: old.id,
       title: _titleC.text.trim(),
       note: _noteC.text.trim(),
+      category: category,
+      wallet: _wallet,
+      receipt: _receipt,
+      icon: iconForCategory(category),
       amount: _amount,
       type: _type.value,
-      category: _category.value,
-      icon: iconForCategory(_category.value),
-      wallet: _wallet,
       time: _time,
-      receipt: newReceipt,
+      accountId: _account?.id,
+      toAccountId: transfer ? _toId : null,
+      toAmount: transfer ? (_crossCurrency ? _toAmount : _amount) : null,
+      party: transfer ? '' : _partyC.text.trim(),
+      baseAmount: _foreign ? (_amount / 100 * _rate).round() : null,
     );
     Navigator.of(context).pop();
     widget.onSave(result);
@@ -336,18 +406,104 @@ class _DetailSheetState extends State<_DetailSheet> {
                   // ── Nominal ────────────────────────────────────────────
                   TextField(
                     controller: _amountC,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     textInputAction: TextInputAction.done,
-                    inputFormatters: amountFormatters,
+                    inputFormatters: [MoneyFormatter(_currency)],
                     style: fieldText,
                     decoration: fieldDecoration(
                       cs,
                       'Nominal',
                       hint: '0',
-                      prefix: 'Rp ',
+                      prefix: '${_currency.symbol} ',
                     ),
                   ),
+                  BalanceWarning(
+                    account: _account,
+                    type: _type.value,
+                    amount: _amountC,
+                    editingId: widget.item.id,
+                  ),
                   _gap,
+
+                  // ── Akun ───────────────────────────────────────────────
+                  DropdownButtonFormField<String>(
+                    initialValue: _account?.name,
+                    isExpanded: true,
+                    style: fieldText.copyWith(color: cs.onSurface),
+                    dropdownColor: cs.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    decoration: fieldDecoration(
+                      cs,
+                      _isTransfer ? 'Dari akun' : 'Akun',
+                    ),
+                    items: [
+                      for (final a in _choices)
+                        DropdownMenuItem(
+                          value: a.name,
+                          child: Text('${a.name} (${a.currency.code})'),
+                        ),
+                    ],
+                    onChanged: (w) {
+                      if (w != null) _changeWallet(w);
+                    },
+                  ),
+                  _gap,
+
+                  if (_isTransfer) ...[
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('to-$_wallet'),
+                      initialValue: _toId,
+                      isExpanded: true,
+                      style: fieldText.copyWith(color: cs.onSurface),
+                      dropdownColor: cs.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      decoration: fieldDecoration(cs, 'Ke akun'),
+                      items: [
+                        for (final a in _choices)
+                          if (a.name != _wallet)
+                            DropdownMenuItem(
+                              value: a.id,
+                              child: Text('${a.name} (${a.currency.code})'),
+                            ),
+                      ],
+                      onChanged: (id) => setState(() {
+                        _toId = id;
+                        _toAmountC.clear();
+                      }),
+                    ),
+                    _gap,
+                    if (_crossCurrency) ...[
+                      TextField(
+                        controller: _toAmountC,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [MoneyFormatter(_toAccount!.currency)],
+                        style: fieldText,
+                        decoration: fieldDecoration(
+                          cs,
+                          'Jumlah diterima',
+                          prefix: '${_toAccount!.currency.symbol} ',
+                        ),
+                      ),
+                      _gap,
+                    ],
+                  ],
+                  if (_foreign) ...[
+                    TextField(
+                      controller: _rateC,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: const [MoneyFormatter(Currency.idr)],
+                      style: fieldText,
+                      decoration: fieldDecoration(
+                        cs,
+                        'Kurs: 1 ${_currency.code} = Rp',
+                      ),
+                    ),
+                    _gap,
+                  ],
 
                   // ── Nama Transaksi ────────────────────────────────────
                   _textField(_titleC, 'Nama Transaksi', 100),
@@ -356,6 +512,17 @@ class _DetailSheetState extends State<_DetailSheet> {
                   // ── Catatan ────────────────────────────────────────────
                   _textField(_noteC, 'Catatan (opsional)', 100),
                   _gap,
+
+                  if (!_isTransfer) ...[
+                    _textField(
+                      _partyC,
+                      _type.value == TransactionType.income
+                          ? 'Dari siapa (opsional)'
+                          : 'Ke siapa (opsional)',
+                      60,
+                    ),
+                    _gap,
+                  ],
 
                   // ── Waktu ──────────────────────────────────────────────
                   InkWell(
@@ -371,26 +538,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                       child: Text(formatDateTimeId(_time), style: fieldText),
                     ),
                   ),
-                  _gap,
-
-                  // ── Akun / Dompet ──────────────────────────────────────
-                  DropdownButtonFormField<String>(
-                    initialValue: _wallet,
-                    isExpanded: true,
-                    style: fieldText.copyWith(color: cs.onSurface),
-                    dropdownColor: cs.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    decoration: fieldDecoration(cs, 'Akun / Dompet'),
-                    items: [
-                      for (final w in _wallets)
-                        DropdownMenuItem(value: w, child: Text(w)),
-                    ],
-                    onChanged: (w) {
-                      if (w != null) setState(() => _wallet = w);
-                    },
-                  ),
-
-                  // ── Bukti Nota (dipindah ke bawah setelah dompet) ──────
+                  // ── Bukti Nota ─────────────────────────────────────────
                   _gap,
                   if (_receipt != null)
                     ReceiptView(
@@ -485,15 +633,12 @@ class _DetailSheetState extends State<_DetailSheet> {
                       _titleC,
                       _type,
                       _category,
+                      _toAmountC,
+                      _rateC,
                     ]),
                     builder: (_, _) => FilledButton(
                       style: FilledButton.styleFrom(shape: shape),
-                      onPressed:
-                          _amount > 0 &&
-                              _titleC.text.trim().isNotEmpty &&
-                              _categoryValid
-                          ? _save
-                          : null,
+                      onPressed: _canSave ? _save : null,
                       child: const Text('Simpan'),
                     ),
                   ),

@@ -10,6 +10,7 @@ import '../models/transaction_category.dart';
 import '../models/transaction_suggestion.dart';
 import '../providers/transaction_scope.dart';
 import '../../account/widgets/money_input.dart';
+import '../../account/widgets/balance_warning.dart';
 import 'note_suggestion_list.dart';
 import 'receipt_field.dart';
 import 'receipt_reader.dart';
@@ -503,6 +504,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                       _autoFilled = false;
                       if (_fromReceipt) setState(() => _fromReceipt = false);
                     },
+                  ),
+                  const SizedBox(height: _sectionGap),
+
+                  BalanceWarning(
+                    account: _account,
+                    type: _type.value,
+                    amount: _amountC,
                   ),
                   const SizedBox(height: _sectionGap),
 
