@@ -38,13 +38,23 @@ class Accounts extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [TransactionRecords, Accounts])
+@DataClassName('BudgetRecord')
+class Budgets extends Table {
+  TextColumn get name => text()();
+  TextColumn get budgetGroup => text().nullable()();
+  IntColumn get monthlyLimit => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {name};
+}
+
+@DriftDatabase(tables: [TransactionRecords, Accounts, Budgets])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'sakuin'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +92,7 @@ class AppDatabase extends _$AppDatabase {
         ''');
         await _ensureMainAccount();
       }
+      if (from < 4) await m.createTable(budgets);
     }),
   );
 

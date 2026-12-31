@@ -1316,12 +1316,289 @@ class AccountsCompanion extends UpdateCompanion<AccountRecord> {
   }
 }
 
+class $BudgetsTable extends Budgets
+    with TableInfo<$BudgetsTable, BudgetRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BudgetsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _budgetGroupMeta = const VerificationMeta(
+    'budgetGroup',
+  );
+  @override
+  late final GeneratedColumn<String> budgetGroup = GeneratedColumn<String>(
+    'budget_group',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _monthlyLimitMeta = const VerificationMeta(
+    'monthlyLimit',
+  );
+  @override
+  late final GeneratedColumn<int> monthlyLimit = GeneratedColumn<int>(
+    'monthly_limit',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [name, budgetGroup, monthlyLimit];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'budgets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BudgetRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('budget_group')) {
+      context.handle(
+        _budgetGroupMeta,
+        budgetGroup.isAcceptableOrUnknown(
+          data['budget_group']!,
+          _budgetGroupMeta,
+        ),
+      );
+    }
+    if (data.containsKey('monthly_limit')) {
+      context.handle(
+        _monthlyLimitMeta,
+        monthlyLimit.isAcceptableOrUnknown(
+          data['monthly_limit']!,
+          _monthlyLimitMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {name};
+  @override
+  BudgetRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BudgetRecord(
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      budgetGroup: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}budget_group'],
+      ),
+      monthlyLimit: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}monthly_limit'],
+      )!,
+    );
+  }
+
+  @override
+  $BudgetsTable createAlias(String alias) {
+    return $BudgetsTable(attachedDatabase, alias);
+  }
+}
+
+class BudgetRecord extends DataClass implements Insertable<BudgetRecord> {
+  final String name;
+  final String? budgetGroup;
+  final int monthlyLimit;
+  const BudgetRecord({
+    required this.name,
+    this.budgetGroup,
+    required this.monthlyLimit,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || budgetGroup != null) {
+      map['budget_group'] = Variable<String>(budgetGroup);
+    }
+    map['monthly_limit'] = Variable<int>(monthlyLimit);
+    return map;
+  }
+
+  BudgetsCompanion toCompanion(bool nullToAbsent) {
+    return BudgetsCompanion(
+      name: Value(name),
+      budgetGroup: budgetGroup == null && nullToAbsent
+          ? const Value.absent()
+          : Value(budgetGroup),
+      monthlyLimit: Value(monthlyLimit),
+    );
+  }
+
+  factory BudgetRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BudgetRecord(
+      name: serializer.fromJson<String>(json['name']),
+      budgetGroup: serializer.fromJson<String?>(json['budgetGroup']),
+      monthlyLimit: serializer.fromJson<int>(json['monthlyLimit']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'name': serializer.toJson<String>(name),
+      'budgetGroup': serializer.toJson<String?>(budgetGroup),
+      'monthlyLimit': serializer.toJson<int>(monthlyLimit),
+    };
+  }
+
+  BudgetRecord copyWith({
+    String? name,
+    Value<String?> budgetGroup = const Value.absent(),
+    int? monthlyLimit,
+  }) => BudgetRecord(
+    name: name ?? this.name,
+    budgetGroup: budgetGroup.present ? budgetGroup.value : this.budgetGroup,
+    monthlyLimit: monthlyLimit ?? this.monthlyLimit,
+  );
+  BudgetRecord copyWithCompanion(BudgetsCompanion data) {
+    return BudgetRecord(
+      name: data.name.present ? data.name.value : this.name,
+      budgetGroup: data.budgetGroup.present
+          ? data.budgetGroup.value
+          : this.budgetGroup,
+      monthlyLimit: data.monthlyLimit.present
+          ? data.monthlyLimit.value
+          : this.monthlyLimit,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetRecord(')
+          ..write('name: $name, ')
+          ..write('budgetGroup: $budgetGroup, ')
+          ..write('monthlyLimit: $monthlyLimit')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(name, budgetGroup, monthlyLimit);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BudgetRecord &&
+          other.name == this.name &&
+          other.budgetGroup == this.budgetGroup &&
+          other.monthlyLimit == this.monthlyLimit);
+}
+
+class BudgetsCompanion extends UpdateCompanion<BudgetRecord> {
+  final Value<String> name;
+  final Value<String?> budgetGroup;
+  final Value<int> monthlyLimit;
+  final Value<int> rowid;
+  const BudgetsCompanion({
+    this.name = const Value.absent(),
+    this.budgetGroup = const Value.absent(),
+    this.monthlyLimit = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BudgetsCompanion.insert({
+    required String name,
+    this.budgetGroup = const Value.absent(),
+    this.monthlyLimit = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<BudgetRecord> custom({
+    Expression<String>? name,
+    Expression<String>? budgetGroup,
+    Expression<int>? monthlyLimit,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (name != null) 'name': name,
+      if (budgetGroup != null) 'budget_group': budgetGroup,
+      if (monthlyLimit != null) 'monthly_limit': monthlyLimit,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BudgetsCompanion copyWith({
+    Value<String>? name,
+    Value<String?>? budgetGroup,
+    Value<int>? monthlyLimit,
+    Value<int>? rowid,
+  }) {
+    return BudgetsCompanion(
+      name: name ?? this.name,
+      budgetGroup: budgetGroup ?? this.budgetGroup,
+      monthlyLimit: monthlyLimit ?? this.monthlyLimit,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (budgetGroup.present) {
+      map['budget_group'] = Variable<String>(budgetGroup.value);
+    }
+    if (monthlyLimit.present) {
+      map['monthly_limit'] = Variable<int>(monthlyLimit.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetsCompanion(')
+          ..write('name: $name, ')
+          ..write('budgetGroup: $budgetGroup, ')
+          ..write('monthlyLimit: $monthlyLimit, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $TransactionRecordsTable transactionRecords =
       $TransactionRecordsTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
+  late final $BudgetsTable budgets = $BudgetsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1329,6 +1606,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     transactionRecords,
     accounts,
+    budgets,
   ];
 }
 
@@ -1999,6 +2277,179 @@ typedef $$AccountsTableProcessedTableManager =
       AccountRecord,
       PrefetchHooks Function()
     >;
+typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
+  required String name,
+  Value<String?> budgetGroup,
+  Value<int> monthlyLimit,
+  Value<int> rowid,
+});
+typedef $$BudgetsTableUpdateCompanionBuilder = BudgetsCompanion Function({
+  Value<String> name,
+  Value<String?> budgetGroup,
+  Value<int> monthlyLimit,
+  Value<int> rowid,
+});
+
+class $$BudgetsTableFilterComposer
+    extends Composer<_$AppDatabase, $BudgetsTable> {
+  $$BudgetsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get budgetGroup => $composableBuilder(
+    column: $table.budgetGroup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get monthlyLimit => $composableBuilder(
+    column: $table.monthlyLimit,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BudgetsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BudgetsTable> {
+  $$BudgetsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get budgetGroup => $composableBuilder(
+    column: $table.budgetGroup,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get monthlyLimit => $composableBuilder(
+    column: $table.monthlyLimit,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BudgetsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BudgetsTable> {
+  $$BudgetsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get budgetGroup => $composableBuilder(
+    column: $table.budgetGroup,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get monthlyLimit => $composableBuilder(
+    column: $table.monthlyLimit,
+    builder: (column) => column,
+  );
+}
+
+class $$BudgetsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BudgetsTable,
+          BudgetRecord,
+          $$BudgetsTableFilterComposer,
+          $$BudgetsTableOrderingComposer,
+          $$BudgetsTableAnnotationComposer,
+          $$BudgetsTableCreateCompanionBuilder,
+          $$BudgetsTableUpdateCompanionBuilder,
+          (
+            BudgetRecord,
+            BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRecord>,
+          ),
+          BudgetRecord,
+          PrefetchHooks Function()
+        > {
+  $$BudgetsTableTableManager(_$AppDatabase db, $BudgetsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BudgetsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BudgetsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BudgetsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> name = const Value.absent(),
+                Value<String?> budgetGroup = const Value.absent(),
+                Value<int> monthlyLimit = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetsCompanion(
+                name: name,
+                budgetGroup: budgetGroup,
+                monthlyLimit: monthlyLimit,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String name,
+                Value<String?> budgetGroup = const Value.absent(),
+                Value<int> monthlyLimit = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetsCompanion.insert(
+                name: name,
+                budgetGroup: budgetGroup,
+                monthlyLimit: monthlyLimit,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BudgetsTable, BudgetRecord>(table),
+                  BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRecord>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BudgetsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BudgetsTable,
+      BudgetRecord,
+      $$BudgetsTableFilterComposer,
+      $$BudgetsTableOrderingComposer,
+      $$BudgetsTableAnnotationComposer,
+      $$BudgetsTableCreateCompanionBuilder,
+      $$BudgetsTableUpdateCompanionBuilder,
+      (
+        BudgetRecord,
+        BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRecord>,
+      ),
+      BudgetRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2007,4 +2458,6 @@ class $AppDatabaseManager {
       $$TransactionRecordsTableTableManager(_db, _db.transactionRecords);
   $$AccountsTableTableManager get accounts =>
       $$AccountsTableTableManager(_db, _db.accounts);
+  $$BudgetsTableTableManager get budgets =>
+      $$BudgetsTableTableManager(_db, _db.budgets);
 }

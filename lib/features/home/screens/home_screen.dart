@@ -1,18 +1,20 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/models/transaction_model.dart';
 import '../../../shared/models/account_model.dart';
+import '../../../shared/models/transaction_model.dart';
 import '../../../shared/widgets/nav_bottom.dart';
+import '../../budget/models/budget_model.dart';
+import '../../budget/screens/budget_screen.dart';
 import '../../history/screens/history_screen.dart';
 import '../../profile/screens/profile_screen.dart';
-import '../../transaction/widgets/add_transaction_sheet.dart';
 import '../../statistics/screens/statistics_screen.dart';
 import '../../transaction/models/transaction_suggestion.dart';
 import '../../transaction/providers/transaction_provider.dart';
 import '../../transaction/providers/transaction_scope.dart';
-import '../../transaction/widgets/transaction_detail_sheet.dart';
 import '../../transaction/repositories/receipt_storage.dart';
+import '../../transaction/widgets/add_transaction_sheet.dart';
+import '../../transaction/widgets/transaction_detail_sheet.dart';
 import 'home_tab.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -48,8 +50,6 @@ class _HomeScreenState extends State<HomeScreen>
     ),
   ];
 
-  static const _budgetLimit = 4000000;
-
   static const _months = [
     'Jan',
     'Feb',
@@ -65,9 +65,23 @@ class _HomeScreenState extends State<HomeScreen>
     'Des',
   ];
 
+  int _index = 0;
+  final _visited = <int>{0};
+
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: 1,
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _fade,
+    curve: Curves.easeOut,
+  );
+
   FinanceSummary _summarize(
     List<TransactionItem> items,
     List<Account> accounts,
+    BudgetPlan plan,
   ) {
     final now = DateTime.now();
     var balance = 0, income = 0, expense = 0;
@@ -91,24 +105,10 @@ class _HomeScreenState extends State<HomeScreen>
           : accounts.fold<int>(0, (sum, a) => sum + a.idrValue(items)),
       totalIncome: income,
       totalExpense: expense,
-      budgetLimit: _budgetLimit,
-      budgetUsed: expense,
+      budgetLimit: plan.totalLimit,
+      budgetUsed: plan.totalSpent(items),
     );
   }
-
-  int _index = 0;
-
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 200),
-    value: 1,
-  );
-  late final Animation<double> _opacity = CurvedAnimation(
-    parent: _fade,
-    curve: Curves.easeOut,
-  );
-
-  final _visited = <int>{0};
 
   String get _nameFromEmail {
     final namePart = widget.email.split('@').first.trim();
@@ -163,10 +163,11 @@ class _HomeScreenState extends State<HomeScreen>
       baseAmount: draft.baseAmount,
     );
     if (!mounted) return;
+    final money = tx.currencyOfName(draft.wallet).format(draft.amount);
     _showSaved(
       photo != null && receipt == null
           ? 'Tersimpan, tetapi foto nota gagal disimpan'
-          : '${draft.category.label} ${tx.currencyOfName(draft.wallet).format(draft.amount)} tersimpan',
+          : '${draft.category.label} $money tersimpan',
     );
   }
 
@@ -182,8 +183,9 @@ class _HomeScreenState extends State<HomeScreen>
       wallet: s.wallet,
     );
     if (!mounted) return;
+    final money = tx.currencyOfName(item.wallet).format(item.amount);
     _showSaved(
-      '${item.title} • ${formatRupiah(item.amount)} tersimpan',
+      '${item.title} • $money tersimpan',
       onEdit: () => _openDetail(item),
     );
   }
@@ -226,15 +228,14 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-
     final tx = TransactionScope.of(context);
-
     final items = [...tx.items]..sort((a, b) => b.time.compareTo(a.time));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         extendBody: true,
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           bottom: false,
           child: FadeTransition(
@@ -244,12 +245,12 @@ class _HomeScreenState extends State<HomeScreen>
               children: [
                 HomeTab(
                   userName: _nameFromEmail,
-                  summary: _summarize(items, tx.accounts),
+                  summary: _summarize(items, tx.accounts, tx.budget),
                   transactions: items.take(3).toList(),
-                  onSeeAllPressed: () => _selectTab(1),
                   suggestions: tx.suggestionsFor(TransactionType.expense),
                   onQuickAdd: (s) => _quickAdd(tx, s),
                   onTransactionPressed: _openDetail,
+                  onSeeAllPressed: () => _selectTab(1),
                 ),
                 _visited.contains(1)
                     ? const HistoryScreen()
@@ -261,6 +262,11 @@ class _HomeScreenState extends State<HomeScreen>
                     ? ProfileScreen(
                         email: widget.email,
                         userName: _nameFromEmail,
+                        onBudgetTargetPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const BudgetScreen(),
+                          ),
+                        ),
                       )
                     : const SizedBox.shrink(),
               ],

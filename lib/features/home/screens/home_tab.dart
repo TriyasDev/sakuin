@@ -2,9 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/models/transaction_model.dart';
-import '../../transaction/models/transaction_suggestion.dart';
-import '../../transaction/widgets/quick_add_bar.dart';
 import '../../account/widgets/account_strip.dart';
+import '../../transaction/models/transaction_suggestion.dart';
+import '../../transaction/providers/transaction_scope.dart';
+import '../../transaction/widgets/quick_add_bar.dart';
 
 const _months = [
   'Jan',
@@ -21,15 +22,15 @@ const _months = [
   'Des',
 ];
 
-Color _positive(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF4ADE80)
-    : const Color(0xFF15803D);
-
 ShapeBorder _outlined(ColorScheme cs) => RoundedRectangleBorder(
   borderRadius: BorderRadius.circular(16),
   side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.75)),
 );
+
+Color _positive(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xFF4ADE80)
+    : const Color(0xFF15803D);
 
 class HomeTab extends StatefulWidget {
   final String userName;
@@ -152,9 +153,8 @@ class _HomeTabState extends State<HomeTab> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+              const SizedBox(height: 20),
               AccountStrip(hidden: _hidden),
-              //              const SizedBox(height: 20),
-
               const SizedBox(height: 20),
               QuickAddBar(
                 suggestions: widget.suggestions,
@@ -285,7 +285,9 @@ class _BalanceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  over > 0
+                  summary.budgetLimit == 0
+                      ? 'Atur anggaran di Profil > Target Anggaran'
+                      : over > 0
                       ? 'Anggaran terlewati ${money(over)}'
                       : 'Aman dipakai hari ini ${money(daily)}',
                   style: tt.bodyMedium?.copyWith(
@@ -444,7 +446,9 @@ class _TransactionRow extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Text(
-              hidden ? 'Rp •••••' : '$prefix${formatRupiah(item.amount)}',
+              hidden
+                  ? 'Rp •••••'
+                  : '$prefix${TransactionScope.of(context).currencyOfName(item.wallet).format(item.amount)}',
               style: tt.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: color,

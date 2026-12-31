@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../shared/models/account_model.dart';
 import '../../../shared/models/transaction_model.dart';
+import '../../budget/models/budget_model.dart';
 import '../models/transaction_category.dart';
 
 /// Satu-satunya pintu ke database untuk transaksi.
@@ -17,6 +18,30 @@ class TransactionRepository {
       ..orderBy([(t) => OrderingTerm.desc(t.time)]);
     return query.watch().map((rows) => rows.map(_toItem).toList());
   }
+
+  Stream<BudgetPlan> watchBudgets() => _db
+      .select(_db.budgets)
+      .watch()
+      .map(
+        (rows) => BudgetPlan({
+          for (final r in rows)
+            r.name: BudgetSetting(
+              name: r.name,
+              group: BudgetGroup.values.asNameMap()[r.budgetGroup],
+              limit: r.monthlyLimit,
+            ),
+        }),
+      );
+
+  Future<void> upsertBudget(BudgetSetting s) => _db
+      .into(_db.budgets)
+      .insertOnConflictUpdate(
+        BudgetsCompanion.insert(
+          name: s.name,
+          budgetGroup: Value(s.group?.name),
+          monthlyLimit: Value(s.limit),
+        ),
+      );
 
   Future<bool> isEmpty() async {
     final rows = await (_db.select(_db.transactionRecords)..limit(1)).get();

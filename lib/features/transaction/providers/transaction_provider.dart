@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../shared/models/account_model.dart';
 import '../../../shared/models/transaction_model.dart';
+import '../../budget/models/budget_model.dart';
 import '../models/transaction_category.dart';
 import '../models/transaction_suggestion.dart';
 import '../repositories/transaction_repository.dart';
@@ -18,7 +19,8 @@ class TransactionProvider extends ChangeNotifier {
   bool _loaded = false;
   StreamSubscription<List<Account>>? _accountSub;
   List<Account> _accounts = const [];
-  List<Account> get allAccounts => _accounts;
+  StreamSubscription<BudgetPlan>? _budgetSub;
+  BudgetPlan _budget = const BudgetPlan();
 
   TransactionProvider(this._repo) {
     _sub = _repo.watchAll().listen((list) {
@@ -30,18 +32,25 @@ class TransactionProvider extends ChangeNotifier {
       _accounts = list;
       notifyListeners();
     });
+    _budgetSub = _repo.watchBudgets().listen((plan) {
+      _budget = plan;
+      notifyListeners();
+    });
   }
 
   List<Account> get accounts => _accounts.where((a) => !a.archived).toList();
-  int balanceOf(Account account) => account.balance(_items);
-  Future<void> saveAccount(Account account) => _repo.upsertAccount(account);
-
+  List<Account> get allAccounts => _accounts;
   Currency currencyOfName(String wallet) {
     for (final a in _accounts) {
       if (a.name == wallet) return a.currency;
     }
     return Currency.idr;
   }
+
+  BudgetPlan get budget => _budget;
+  Future<void> saveBudget(BudgetSetting s) => _repo.upsertBudget(s);
+  int balanceOf(Account account) => account.balance(_items);
+  Future<void> saveAccount(Account account) => _repo.upsertAccount(account);
 
   /// Terurut dari terbaru ke terlama.
   List<TransactionItem> get items => _items;
@@ -124,6 +133,7 @@ class TransactionProvider extends ChangeNotifier {
   void dispose() {
     _sub?.cancel();
     _accountSub?.cancel();
+    _budgetSub?.cancel();
     super.dispose();
   }
 }
