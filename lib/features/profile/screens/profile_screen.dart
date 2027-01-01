@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../auth/screens/login_screen.dart';
-
+import '../../security/screens/lock_settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? email;
@@ -38,9 +38,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // State lokal biometrik dikelola langsung di dalam ProfileScreen
-  bool _biometricEnabled = false;
-
   String get _displayEmail {
     final e = widget.email?.trim() ?? '';
     return e.isEmpty ? 'budi@email.com' : e;
@@ -106,8 +103,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _ProfileHeader(
-                    showBackButton: !insideTabShell && Navigator.canPop(context),
-                    onNotificationPressed: widget.onNotificationPressed ??
+                    showBackButton:
+                        !insideTabShell && Navigator.canPop(context),
+                    onNotificationPressed:
+                        widget.onNotificationPressed ??
                         () => _showComingSoon('Notifikasi'),
                   ),
                   const SizedBox(height: 18),
@@ -115,7 +114,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     userName: _displayName,
                     email: _displayEmail,
                     badgeLabel: widget.badgeLabel,
-                    onEditProfilePressed: widget.onEditProfilePressed ??
+                    onEditProfilePressed:
+                        widget.onEditProfilePressed ??
                         () => _showComingSoon('Edit Profil'),
                   ),
                   const SizedBox(height: 16),
@@ -126,21 +126,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         icon: Icons.sell_outlined,
                         title: 'Kategori Transaksi',
                         subtitle: 'Kelola kategori pemasukan & pengeluaran',
-                        onTap: widget.onCategoriesPressed ??
+                        onTap:
+                            widget.onCategoriesPressed ??
                             () => _showComingSoon('Kategori Transaksi'),
                       ),
                       _ProfileMenuItem(
                         icon: Icons.track_changes_outlined,
                         title: 'Target Anggaran',
                         subtitle: 'Atur batas pengeluaran bulanan',
-                        onTap: widget.onBudgetTargetPressed ??
+                        onTap:
+                            widget.onBudgetTargetPressed ??
                             () => _showComingSoon('Target Anggaran'),
                       ),
                       _ProfileMenuItem(
                         icon: Icons.description_outlined,
                         title: 'Impor & Ekspor Data',
                         subtitle: 'Unggah CSV, PDF, TXT atau unduh laporan',
-                        onTap: widget.onImportExportPressed ??
+                        onTap:
+                            widget.onImportExportPressed ??
                             () => _showComingSoon('Impor & Ekspor Data'),
                       ),
                     ],
@@ -164,22 +167,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ),
                           _ProfileMenuItem(
-                            icon: Icons.fingerprint_rounded,
-                            title: 'Kunci Sidik Jari',
-                            subtitle: 'Amankan data dengan biometrik',
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(
-                                () => _biometricEnabled = !_biometricEnabled,
-                              );
-                            },
-                            trailing: Switch.adaptive(
-                              value: _biometricEnabled,
-                              activeTrackColor: cs.primary,
-                              onChanged: (value) {
-                                HapticFeedback.selectionClick();
-                                setState(() => _biometricEnabled = value);
-                              },
+                            icon: Icons.lock_outline_rounded,
+                            title: 'Kunci Aplikasi',
+                            subtitle: 'PIN atau sidik jari (opsional)',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const LockSettingsScreen(),
+                              ),
                             ),
                           ),
                           _ProfileMenuItem(
@@ -187,7 +181,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             title: 'Tentang & Bantuan',
                             subtitle:
                                 'Pusat bantuan dan versi aplikasi ${widget.appVersion}',
-                            onTap: widget.onHelpPressed ??
+                            onTap:
+                                widget.onHelpPressed ??
                                 () => _showComingSoon('Tentang & Bantuan'),
                           ),
                         ],
@@ -209,7 +204,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           vertical: 10,
                         ),
                       ),
-                      icon: Icon(Icons.logout_rounded, size: 20, color: cs.error),
+                      icon: Icon(
+                        Icons.logout_rounded,
+                        size: 20,
+                        color: cs.error,
+                      ),
                       label: Text(
                         'Keluar',
                         style: tt.labelLarge?.copyWith(
