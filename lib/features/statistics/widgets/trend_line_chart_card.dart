@@ -13,47 +13,54 @@ class TrendLineChartCard extends StatelessWidget {
 
   const TrendLineChartCard({super.key, required this.points});
 
-  static const _step = 5000000; // 5 jt per garis grid
-
-  LineChartBarData _bar(List<int> values, Color color, Color dotBorder) {
-    final lastX = (values.length - 1).toDouble();
-    return LineChartBarData(
-      spots: [
-        for (var i = 0; i < values.length; i++)
-          FlSpot(i.toDouble(), values[i] / 1000000),
-      ],
-      isCurved: true,
-      curveSmoothness: 0.2,
-      preventCurveOverShooting: true,
-      barWidth: 2,
-      color: color,
-      dotData: FlDotData(
-        show: true,
-        checkToShowDot: (spot, _) => spot.x == lastX,
-        getDotPainter: (spot, percent, bar, index) => FlDotCirclePainter(
-          radius: 4,
-          color: color,
-          strokeWidth: 2,
-          strokeColor: dotBorder,
-        ),
-      ),
-      belowBarData: BarAreaData(show: false),
-    );
+  /// Jarak garis grid yang bulat (1, 2, 5 x 10^n) untuk nilai berapa pun.
+  static double _step(int max) {
+    if (max <= 0) return 25000;
+    final raw = max / 4;
+    final magnitude = math
+        .pow(10, (math.log(raw) / math.ln10).floor())
+        .toDouble();
+    for (final n in [1, 2, 5]) {
+      if (raw <= n * magnitude) return n * magnitude;
+    }
+    return 10 * magnitude;
   }
+
+  LineChartBarData _bar(List<int> values, Color color) => LineChartBarData(
+    spots: [
+      for (var i = 0; i < values.length; i++)
+        FlSpot(i.toDouble(), values[i].toDouble()),
+    ],
+    isCurved: true,
+    curveSmoothness: 0.2,
+    preventCurveOverShooting: true,
+    barWidth: 2,
+    color: color,
+  );
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final positive = statsPositiveColor(context);
+    final axis = tt.labelSmall?.copyWith(color: cs.onSurfaceVariant);
 
-    final maxValue = points.fold<int>(
+    final max = points.fold<int>(
       0,
       (m, p) => math.max(m, math.max(p.income, p.expense)),
     );
-    final maxY = ((maxValue ~/ _step) + 1) * 5.0;
+    final step = _step(max);
+    final maxY = math.max(1, (max / step).ceil()) * step;
     final last = points.last;
-    final axisStyle = tt.labelSmall?.copyWith(color: cs.onSurfaceVariant);
+
+    Widget legend(String label, Color color) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        StatsDot(color: color),
+        const SizedBox(width: 6),
+        Text(label, style: axis),
+      ],
+    );
 
     return StatsCard(
       child: Column(
@@ -61,27 +68,14 @@ class TrendLineChartCard extends StatelessWidget {
         children: [
           Text(
             'Tren Pemasukan vs Pengeluaran',
-            style: tt.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: cs.onSurface,
-            ),
+            style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 16,
             children: [
-              StatsDot(color: cs.primary),
-              const SizedBox(width: 6),
-              Text(
-                'Pemasukan',
-                style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
-              const SizedBox(width: 16),
-              StatsDot(color: cs.error),
-              const SizedBox(width: 6),
-              Text(
-                'Pengeluaran',
-                style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
+              legend('Pemasukan', cs.primary),
+              legend('Pengeluaran', cs.error),
             ],
           ),
           const SizedBox(height: 16),
@@ -96,28 +90,25 @@ class TrendLineChartCard extends StatelessWidget {
                 lineTouchData: const LineTouchData(enabled: false),
                 borderData: FlBorderData(show: false),
                 gridData: FlGridData(
-                  show: true,
                   drawVerticalLine: false,
-                  horizontalInterval: 5,
+                  horizontalInterval: step,
                   getDrawingHorizontalLine: (_) => FlLine(
                     color: cs.outlineVariant.withValues(alpha: 0.6),
                     strokeWidth: 1,
                   ),
                 ),
                 titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 38,
-                      interval: 5,
-                      getTitlesWidget: (value, meta) =>
-                          Text('${value.toInt()} jt', style: axisStyle),
+                      reservedSize: 52,
+                      interval: step,
+                      getTitlesWidget: (value, meta) => Text(
+                        formatRupiahCompact(value.toInt()).substring(3),
+                        style: axis,
+                      ),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -132,15 +123,15 @@ class TrendLineChartCard extends StatelessWidget {
                         }
                         return Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: Text(points[i].label, style: axisStyle),
+                          child: Text(points[i].label, style: axis),
                         );
                       },
                     ),
                   ),
                 ),
                 lineBarsData: [
-                  _bar([for (final p in points) p.income], cs.primary, cs.surface),
-                  _bar([for (final p in points) p.expense], cs.error, cs.surface),
+                  _bar([for (final p in points) p.income], cs.primary),
+                  _bar([for (final p in points) p.expense], cs.error),
                 ],
               ),
             ),
@@ -148,12 +139,7 @@ class TrendLineChartCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  'Selisih ${last.label}',
-                  style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
+              Expanded(child: Text('Selisih ${last.label}', style: axis)),
               Text(
                 formatRupiah(
                   last.difference,
